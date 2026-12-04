@@ -12,4 +12,11 @@ return [
     // Pour installer ou mettre à jour par le navigateur (index.php?p=installation) :
     // mettre ici une longue phrase secrète (16 caractères minimum), puis la vider après usage.
     'cle_installation' => '',
+
+    // Fiche 13 : intelligence artificielle (dictée, Discuter avec Mia).
+    // Sans clé, Mia comprend quand même les mots simples (surnoms, nombres).
+    'ia_cle'    => '',           // clé de l'API Claude (Anthropic), à remplir sur le serveur uniquement
+    'ia_modele' => 'claude-opus-5-5',
+    'ia_prix_entree' => 4,       // dollars par million de jetons envoyés (pour estimer le coût)
+    'ia_prix_sortie' => 20,      // dollars par million de jetons reçus
 ];

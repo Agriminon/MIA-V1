@@ -66,12 +66,13 @@
   var db = null;
   function ouvrirDb() {
     return new Promise(function (ok, ko) {
-      var r = indexedDB.open('mia-' + UTILISATEUR, 1);
+      var r = indexedDB.open('mia-' + UTILISATEUR, 2);
       r.onupgradeneeded = function () {
         var d = r.result;
-        d.createObjectStore('cle');
-        d.createObjectStore('elements', { keyPath: 'uuid' });
-        d.createObjectStore('photos', { keyPath: 'uuid' });
+        if (!d.objectStoreNames.contains('cle')) d.createObjectStore('cle');
+        if (!d.objectStoreNames.contains('elements')) d.createObjectStore('elements', { keyPath: 'uuid' });
+        if (!d.objectStoreNames.contains('photos')) d.createObjectStore('photos', { keyPath: 'uuid' });
+        if (!d.objectStoreNames.contains('sons')) d.createObjectStore('sons', { keyPath: 'uuid' });   // fiche 13 : dictées sans réseau
       };
       r.onsuccess = function () { db = r.result; ok(); };
       r.onerror = function () { ko(r.error); };
@@ -277,6 +278,7 @@
   // Contrôle avant envoi (cahier 4.5). La même règle tourne sur le serveur (manques_travail).
   function manques(e) {
     var m = [];
+    if ((e.sons && e.sons.length) || (e.dictees_attente && e.dictees_attente.length)) m.push('dictée en attente');
     if (e.type === 'entretien') {
       if (!materielDe(e.materiel)) m.push('matériel');
       if (!typeEntretien(e.type_id)) m.push('type');
@@ -336,6 +338,11 @@
     });
   }
   function charge(e) {
+    var c = chargeBase(e);
+    c.dictees = (e.dictees || []).map(function (d) { return { texte: d.texte, le: d.le, source: d.source, champs: d.champs, langue: d.langue, duree_ms: d.duree_ms }; });
+    return c;
+  }
+  function chargeBase(e) {
     var o = outil(e.outil_id);
     var debut = e.date + ' ' + e.debut;
     var dFin = e.fin_lendemain ? dateIso(new Date(new Date(e.date + 'T12:00:00').getTime() + 86400000)) : e.date;
@@ -377,6 +384,12 @@
   // Envoie d'abord les clients et parcelles « nouveaux », puis les travaux, puis leurs photos.
   function toutEnvoyer() {
     if (envoiEnCours || !navigator.onLine) return Promise.resolve();
+    if (elements.some(function (e) { return (e.sons && e.sons.length) || (e.dictees_attente && e.dictees_attente.length); })) {
+      return traiterAttentes().then(function () { return toutEnvoyerSuite(); });
+    }
+    return toutEnvoyerSuite();
+  }
+  function toutEnvoyerSuite() {
     var aFaire = elements.filter(function (e) { return e.etat === 'a_envoyer' || e.etat === 'photos'; });
     if (!aFaire.length) return Promise.resolve();
     envoiEnCours = true;
@@ -458,6 +471,265 @@
     });
   }
 
+  /* ================= Dictée (fiche 13) ================= */
+  // Le téléphone transforme la voix en texte ; le serveur de Mia comprend le texte (IA, sinon mots-clés).
+  // Sans réseau : le son est gardé sur le téléphone et part au retour du réseau.
+  var Reco = window.SpeechRecognition || window.webkitSpeechRecognition;
+  var dictee = null;        // écoute en cours
+  var fileDictee = Promise.resolve();
+  var flashes = {};         // lignes remplies par la voix (clignotent une fois)
+  var conv = { messages: [], formulaires: [], brouillon: '', attente: false, charge: false };
+
+  function basFormulaire() {
+    var actif = dictee && dictee.pour === 'formulaire';
+    return '<div class="m-bas"><button class="m-bouton m-micro' + (actif ? ' m-ecoute' : '') + '" data-a="dicter" aria-pressed="' + (actif ? 'true' : 'false') + '">' +
+      (actif ? '■ Arrêter' : '🎤 Enregistrer') + '</button><button class="m-bouton m-bouton-jaune" data-a="valider">Valider</button></div>';
+  }
+  var compris = null;       // ce que Mia a compris de la dernière dictée (reste affiché sur le formulaire)
+  function bandeauDictee() {
+    if ((!dictee || dictee.pour !== 'formulaire') && compris && t && compris.uuid === t.uuid) {
+      return '<p class="m-message m-message-' + compris.type + ' m-compris" role="status">' + esc(compris.texte) + '</p>';
+    }
+    if (!dictee || dictee.pour !== 'formulaire') return '';
+    var txt = dictee.mode === 'son' ? 'Enregistrement du son (sans réseau)… Appuyez sur Arrêter quand vous avez fini.' : (dictee.vu || '') + (dictee.interim ? ' <em>' + esc(dictee.interim) + '</em>' : '');
+    return '<div class="m-dictee" role="status" aria-live="polite"><span class="m-dictee-point"></span>' + (txt || 'Je vous écoute…') + '</div>';
+  }
+  function majBandeau() {
+    var b = racine.querySelector('.m-dictee');
+    if (b) b.outerHTML = bandeauDictee(); else if (dictee) afficher();
+  }
+  function etatPour(e) { return { client_id: e.client_id || null, outil_id: e.outil_id || null, tracteur_id: e.tracteur_id || null }; }
+
+  function demarrerDictee() {
+    if (!t) return;
+    if (!navigator.onLine || !Reco) { enregistrerSon(); return; }
+    compris = null;
+    var cible = t;
+    ecouter('formulaire', function (phrase) { comprendrePhrase(cible, phrase); });
+  }
+  function ecouter(pour, surPhrase) {
+    var r = new Reco();
+    r.lang = 'fr-BE'; r.continuous = true; r.interimResults = true;
+    dictee = { pour: pour, mode: 'texte', reco: r, interim: '', vu: '', timer: null, debut: Date.now() };
+    var d = dictee;
+    r.onresult = function (ev) {
+      var interim = '';
+      for (var i = ev.resultIndex; i < ev.results.length; i++) {
+        var txt = ev.results[i][0].transcript;
+        if (ev.results[i].isFinal) { d.vu = (d.vu ? d.vu + ' ' : '') + esc(txt.trim()); surPhrase(txt.trim()); } else interim += txt;
+      }
+      d.interim = interim; silence(d, 3000);
+      if (pour === 'formulaire') majBandeau(); else { var q = document.getElementById('m-question'); if (q) q.value = (conv.brouillon ? conv.brouillon + ' ' : '') + interim; }
+    };
+    r.onerror = function (ev) {
+      if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') message = { type: 'erreur', texte: 'Le micro est refusé. Autorisez-le dans les réglages du navigateur, ou tapez les informations.' };
+      else if (ev.error === 'network' && pour === 'formulaire') { dictee = null; enregistrerSon(); return; }
+    };
+    r.onend = function () { if (dictee === d) { clearTimeout(d.timer); dictee = null; if (pour === 'mia' && conv.brouillon.trim()) envoyerQuestion(); afficher(); } };
+    try { r.start(); } catch (e) { dictee = null; return; }
+    silence(d, 8000);   // le temps de commencer à parler
+    afficher();
+  }
+  function silence(d, ms) { clearTimeout(d.timer); d.timer = setTimeout(function () { if (dictee === d) arreterDictee(); }, ms); }
+  function arreterDictee() {
+    var d = dictee; if (!d) return;
+    clearTimeout(d.timer);
+    if (d.mode === 'son') { if (d.rec && d.rec.state !== 'inactive') d.rec.stop(); return; }
+    dictee = null;
+    try { d.reco.stop(); } catch (e) { /* déjà arrêtée */ }
+    afficher();
+  }
+
+  // Une phrase → le serveur → les champs. Chaque dictée complète sans effacer, sauf ce qui est redit.
+  function comprendrePhrase(cible, phrase) {
+    if (!phrase) return;
+    var le = new Date().toISOString(); var debut = Date.now();
+    fileDictee = fileDictee.then(function () {
+      var ctrl = window.AbortController ? new AbortController() : null;
+      var minuterie = setTimeout(function () { if (ctrl) ctrl.abort(); }, 12000);
+      return fetch(api('api-comprendre'), {
+        method: 'POST', credentials: 'same-origin', signal: ctrl ? ctrl.signal : undefined,
+        headers: { 'Content-Type': 'application/json', 'X-MIA': '1' },
+        body: JSON.stringify({ type: cible.type, texte: phrase, etat: etatPour(cible) })
+      }).then(function (r) {
+        clearTimeout(minuterie);
+        if (r.status === 401) { reconnecter(); throw new Error('401'); }
+        return r.json();
+      }).then(function (r) {
+        if (!r.ok) throw new Error(r.erreur || 'refus');
+        cible.dictees = cible.dictees || [];
+        cible.dictees.push({ texte: phrase, le: le, source: r.source, champs: r.champs, langue: 'fr-BE', duree_ms: Date.now() - debut });
+        appliquer(cible, r.champs);
+        var txt = (r.trouves.length ? 'Compris : ' + r.trouves.join(', ') + '.' : 'Rien compris dans « ' + phrase + ' ».') + (r.non_trouves.length ? ' ' + r.non_trouves.join(' ; ') + '.' : '');
+        compris = { uuid: cible.uuid, type: r.non_trouves.length || !r.trouves.length ? 'erreur' : 'ok', texte: txt };
+        if (t === cible) afficher();
+      }).catch(function () {
+        clearTimeout(minuterie);
+        cible.dictees_attente = cible.dictees_attente || [];
+        cible.dictees_attente.push({ texte: phrase, le: le });
+        compris = { uuid: cible.uuid, type: 'erreur', texte: 'Mia n\'a pas pu répondre. La phrase est gardée : elle sera comprise au retour du réseau.' };
+        if (t === cible) afficher();
+      });
+    });
+    return fileDictee;
+  }
+
+  function appliquer(e, ch) {
+    if (!ch) return;
+    var f = function (k) { flashes[k] = true; };
+    if (ch.debut) { e.debut = ch.debut; e.debut_auto = false; f('heures'); }
+    if (ch.fin) { e.fin = ch.fin; f('heures'); }
+    if (ch.arrets) Object.keys(ch.arrets).forEach(function (k) { if (e.arrets && k in e.arrets) { e.arrets[k] = ch.arrets[k]; f('heures'); } });
+    if (ch.client_id && ch.client_id !== e.client_id) {
+      if (e.parcelles) e.parcelles = []; e.options = {};
+      e.client_id = ch.client_id; e.client_uuid = null; f('client');
+      if (e.type === 'travail') optionsParDefaut(e);
+    }
+    if (ch.tracteur_id) {
+      e.tracteur_id = ch.tracteur_id; f('tracteur');
+      if (e.type === 'plein' && ch.compteur == null) e.compteur = compteurConnu('tracteur:' + ch.tracteur_id);
+    }
+    if (ch.outil_id && ch.outil_id !== e.outil_id) { e.quantites = {}; e.options = {}; e.outil_id = ch.outil_id; f('outil'); optionsParDefaut(e); }
+    if (ch.parcelles) { e.parcelles = ch.parcelles.map(function (p) { return { id: p.id, uuid: null, nom: p.nom, surface_ha: p.surface_ha, culture: p.culture }; }); f('parcelles'); }
+    if (ch.quantites) Object.keys(ch.quantites).forEach(function (q) { e.quantites[q] = { valeur: ch.quantites[q], manuel: true }; f('quantite' + q); });
+    if (ch.options) Object.keys(ch.options).forEach(function (l) { e.options[l] = ch.options[l]; f('option' + l); });
+    if (ch.produits) ch.produits.forEach(function (p) {
+      var info = produitInfo(p.produit_id); if (!info) return;
+      var x = e.produits.filter(function (y) { return y.produit_id === p.produit_id; })[0];
+      if (!x) { x = { produit_id: p.produit_id, nom: info.nom, unite_dosage: info.unite_dosage, sans_dosage: info.sans_dosage, dose: null, total: null, total_manuel: false }; e.produits.push(x); }
+      if (p.dose != null) x.dose = p.dose;
+      if (p.total != null) { x.total = p.total; x.total_manuel = true; }
+      f('produits');
+    });
+    var ajouter = function (champ, txt) { if (!txt) return; var avant = String(e[champ] || ''); if (avant.indexOf(txt) < 0) e[champ] = (avant ? avant + '\n' : '') + txt; };
+    if (ch.remarque) { ajouter('remarque', ch.remarque); f('remarque'); }
+    if (ch.commentaire) ajouter('commentaire', ch.commentaire);
+    if (ch.materiel && ch.materiel !== e.materiel) { e.materiel = ch.materiel; e.compteur = compteurConnu(ch.materiel); f('materiel'); }
+    if (ch.type_id) e.type_id = ch.type_id;
+    if (e.type === 'entretien' && (ch.materiel || ch.type_id)) produitsHabituels(e);
+    if (ch.compteur != null) e.compteur = nbLibre(ch.compteur);
+    if (ch.litres != null) e.litres = nbLibre(ch.litres);
+    if (ch.citerne_id) e.citerne_id = ch.citerne_id;
+    if (ch.texte) { if (!String(e.texte || '').trim()) e.texte = ch.texte; else ajouter('texte', ch.texte); }
+    if (ch.prix != null) e.prix = nbLibre(ch.prix);
+    recalculer(e);
+  }
+
+  // Sans réseau : on garde le son. Il part au retour du réseau (cahier 4.6).
+  function enregistrerSon() {
+    if (!navigator.mediaDevices || !window.MediaRecorder) { window.alert('Ce téléphone ne peut pas enregistrer le son ici. Tapez les informations.'); return; }
+    var cible = t;
+    navigator.mediaDevices.getUserMedia({ audio: true }).then(function (flux) {
+      var rec = new MediaRecorder(flux); var morceaux = [];
+      dictee = { pour: 'formulaire', mode: 'son', rec: rec, timer: null };
+      var d = dictee;
+      rec.ondataavailable = function (ev) { if (ev.data && ev.data.size) morceaux.push(ev.data); };
+      rec.onstop = function () {
+        flux.getTracks().forEach(function (x) { x.stop(); });
+        clearTimeout(d.timer); if (dictee === d) dictee = null;
+        if (!morceaux.length) { afficher(); return; }
+        var id = uuid();
+        ecrire('sons', { uuid: id, element: cible.uuid, type: cible.type, blob: new Blob(morceaux, { type: rec.mimeType || 'audio/webm' }), le: new Date().toISOString() }).then(function () {
+          cible.sons = cible.sons || []; cible.sons.push(id);
+          compris = { uuid: cible.uuid, type: 'ok', texte: 'Pas de réseau : le son est gardé. Validez, il sera envoyé au retour du réseau.' };
+          if (t === cible) afficher();
+        });
+      };
+      rec.start();
+      d.timer = setTimeout(function () { if (rec.state !== 'inactive') rec.stop(); }, 90000);   // 1 min 30 au plus
+      afficher();
+    }).catch(function () { window.alert('Le micro est refusé. Autorisez-le dans les réglages du navigateur, ou tapez les informations.'); });
+  }
+
+  // Au retour du réseau : les phrases gardées sont comprises, les sons sont envoyés.
+  function traiterAttentes() {
+    var chaine = Promise.resolve();
+    elements.forEach(function (e) {
+      (e.dictees_attente || []).slice().forEach(function (d) {
+        chaine = chaine.then(function () {
+          e.dictees_attente = e.dictees_attente.filter(function (x) { return x !== d; });
+          var avant = (e.dictees_attente || []).length;
+          return comprendrePhrase(e, d.texte).then(function () {
+            if ((e.dictees_attente || []).length > avant) throw new Error('reseau');   // remise en attente : on arrête
+            return ecrire('elements', e);
+          });
+        });
+      });
+      (e.sons || []).slice().forEach(function (sid) {
+        chaine = chaine.then(function () { return lire('sons', sid); }).then(function (son) {
+          if (!son) { e.sons = e.sons.filter(function (x) { return x !== sid; }); return ecrire('elements', e); }
+          var fd = new FormData();
+          fd.append('type', e.type); fd.append('element_uuid', e.uuid); fd.append('uuid', sid); fd.append('son', son.blob, sid + '.webm');
+          return fetch(api('api-dictee-audio'), { method: 'POST', credentials: 'same-origin', headers: { 'X-MIA': '1' }, body: fd })
+            .then(function (r) { return r.json(); })
+            .then(function (j) {
+              if (!j.ok) return;
+              e.sons = e.sons.filter(function (x) { return x !== sid; });
+              var suite = j.texte ? comprendrePhrase(e, j.texte) : Promise.resolve(e.note_son = 'Son envoyé au bureau. Complétez les champs à la main ou dictez à nouveau.');
+              return suite.then(function () { return effacer('sons', sid); }).then(function () { return ecrire('elements', e); });
+            });
+        });
+      });
+    });
+    return chaine.catch(function () { /* pas de réseau : on réessaiera */ }).then(rechargerElements);
+  }
+
+  /* ================= Discuter avec Mia (fiche 13) ================= */
+  function chargerConversation() {
+    if (!navigator.onLine) return;
+    fetch(api('api-discuter'), { credentials: 'same-origin', headers: { 'X-MIA': '1' } }).then(function (r) { return r.json(); }).then(function (j) {
+      if (j.ok) { conv.messages = j.messages.map(function (m) { return { auteur: m.auteur, message: m.message }; }); conv.formulaires = []; conv.charge = true; if (ecran().nom === 'discuter') afficher(); }
+    }).catch(function () {});
+  }
+  function envoyerQuestion() {
+    var q = conv.brouillon.trim();
+    if (!q || conv.attente) return;
+    if (!navigator.onLine) { message = { type: 'erreur', texte: 'Mia a besoin du réseau pour répondre.' }; afficher(); return; }
+    conv.messages.push({ auteur: 'utilisateur', message: q }); conv.brouillon = ''; conv.attente = true; afficher();
+    postJson('api-discuter', { question: q }).then(function (r) {
+      conv.attente = false;
+      if (!r.ok) { conv.messages.push({ auteur: 'mia', message: r.erreur || 'Je n\'ai pas compris.' }); }
+      else {
+        var i = r.formulaire ? conv.formulaires.push(r.formulaire) - 1 : null;
+        conv.messages.push({ auteur: 'mia', message: r.reponse, formulaire: i });
+      }
+      if (ecran().nom === 'discuter') { afficher(); window.scrollTo(0, document.body.scrollHeight); }
+    }).catch(function () { conv.attente = false; conv.messages.push({ auteur: 'mia', message: 'Pas de réponse. Vérifiez le réseau.' }); afficher(); });
+  }
+  function demarrerDicteeMia() {
+    if (!Reco || !navigator.onLine) { window.alert(navigator.onLine ? 'Ce navigateur ne sait pas écouter. Tapez votre question.' : 'Mia a besoin du réseau pour répondre.'); return; }
+    conv.brouillon = '';
+    ecouter('mia', function (phrase) { conv.brouillon = (conv.brouillon ? conv.brouillon + ' ' : '') + phrase; var q = document.getElementById('m-question'); if (q) q.value = conv.brouillon; });
+  }
+  // Mia a préparé un formulaire : on l'ouvre rempli, le chauffeur vérifie et valide lui-même.
+  function ouvrirFormulaire(i) {
+    var f = conv.formulaires[i]; if (!f || !L) return;
+    var fab = { travail: nouveauTravail, prestation: nouvellePrestation, entretien: nouvelEntretien, plein: nouveauPlein, devis: nouveauDevis }[f.type];
+    if (!fab || (f.type === 'devis' && !PEUT_DEVIS)) return;
+    t = fab(); tAvant = JSON.stringify(t);
+    appliquer(t, f.champs);
+    t.dictees = [{ texte: f.texte, le: new Date().toISOString(), source: f.source, champs: f.champs, langue: 'fr-BE' }];
+    if (f.non_trouves && f.non_trouves.length) message = { type: 'erreur', texte: f.non_trouves.join(' ; ') + '.' };
+    ouvrir(f.type, { existant: false });
+  }
+  function vueDiscuter() {
+    var ecoute = dictee && dictee.pour === 'mia';
+    var h = entete('Discuter avec Mia') + bandeauMessage();
+    if (!enLigne) h += '<p class="m-horsreseau">Hors réseau : Mia ne peut pas répondre.</p>';
+    h += '<div class="m-bulles" aria-live="polite">';
+    if (!conv.messages.length) h += '<p class="m-doux">Exemples : « Quand est la prochaine vidange du Case ? », « Quel réglage pour la herse ? », « Prépare un plein de 120 litres pour le Fendt 724 ».</p>';
+    conv.messages.forEach(function (m) {
+      h += '<div class="m-bulle m-bulle-' + (m.auteur === 'mia' ? 'mia' : 'moi') + '">' + esc(m.message).replace(/\n/g, '<br>') +
+        (m.formulaire != null ? '<button class="m-bouton m-bouton-jaune m-petit" data-a="ouvrir_formulaire" data-i="' + m.formulaire + '">Ouvrir le formulaire</button>' : '') + '</div>';
+    });
+    if (conv.attente) h += '<div class="m-bulle m-bulle-mia m-doux">…</div>';
+    h += '</div><p class="m-doux">Mia lit seulement ce que le bureau autorise. Elle ne valide jamais rien.</p>';
+    h += '<div class="m-bas m-bas-question"><textarea id="m-question" class="m-input" rows="2" data-champ="question" maxlength="1000" placeholder="Votre question…">' + esc(conv.brouillon) + '</textarea>' +
+      '<button class="m-bouton m-micro' + (ecoute ? ' m-ecoute' : '') + '" data-a="micro_mia" aria-label="' + (ecoute ? 'Arrêter' : 'Parler') + '">' + (ecoute ? '■' : '🎤') + '</button>' +
+      '<button class="m-bouton m-bouton-jaune" data-a="envoyer_question">Envoyer</button></div>';
+    return h;
+  }
+
   /* ================= Navigation ================= */
   function ouvrir(nom, params) {
     pile.push(Object.assign({ nom: nom }, params || {}));
@@ -467,6 +739,7 @@
   function retour() { history.back(); }
   window.addEventListener('popstate', function () {
     var haut = pile[pile.length - 1];
+    if (dictee) arreterDictee();
     if (haut && FORMULAIRES.indexOf(haut.nom) >= 0 && t && JSON.stringify(t) !== tAvant) {
       if (!window.confirm(haut.existant ? 'Abandonner les changements ?' : 'Abandonner ' + NOMS[haut.nom] + ' ?')) {
         history.pushState({ n: pile.length }, ''); return;
@@ -488,7 +761,9 @@
     return m.length ? '<span class="m-etat m-etat-rouge">À compléter</span>' : '<span class="m-etat m-etat-vert">Complet</span>';
   }
   function ligne(action, nom, valeur, obligatoireVide, extra) {
-    return '<button class="m-ligne' + (obligatoireVide ? ' m-ligne-vide' : '') + '" data-a="' + action + '"' + (extra || '') + '>' +
+    var mid = /data-id="(\d+)"/.exec(extra || ''); var cle = action + (mid ? mid[1] : '');
+    var flash = flashes[cle]; if (flash) delete flashes[cle];
+    return '<button class="m-ligne' + (obligatoireVide ? ' m-ligne-vide' : '') + (flash ? ' m-flash' : '') + '" data-a="' + action + '"' + (extra || '') + '>' +
       '<span class="m-ligne-nom">' + esc(nom) + '</span>' +
       '<span class="m-ligne-val">' + (valeur ? valeur : (obligatoireVide ? 'à remplir' : '<span class="m-doux">—</span>')) + '</span>' +
       '<span class="m-chevron" aria-hidden="true">›</span></button>';
@@ -500,6 +775,7 @@
   }
 
   var vues = {};
+  vues.discuter = vueDiscuter;   // fiche 13
 
   vues.accueil = function () {
     var rouges = elements.filter(function (e) { return e.etat === 'en_cours' && manques(e).length; }).length;
@@ -509,7 +785,7 @@
       bandeauMessage() +
       '<nav class="mobile-boutons" aria-label="Actions">' +
       '<button class="gros-bouton gros-bouton-jaune" data-a="volet">Nouveau</button>' +
-      '<button class="gros-bouton" disabled aria-disabled="true">Discuter avec Mia <span class="m-bientot">bientôt</span></button>' +
+      '<button class="gros-bouton" data-a="discuter">Discuter avec Mia</button>' +
       '<button class="gros-bouton" data-a="encours">En cours' +
       (rouges ? ' <span class="m-pastille m-pastille-rouge" aria-label="' + rouges + ' à compléter">' + rouges + '</span>' : '') +
       (verts ? ' <span class="m-pastille m-pastille-verte" aria-label="' + verts + ' prêts à envoyer">' + verts + '</span>' : '') +
@@ -557,7 +833,7 @@
     h += ligne('remarque', 'Remarque', t.remarque ? esc(t.remarque.length > 60 ? t.remarque.slice(0, 60) + '…' : t.remarque) : '', false);
     h += ligne('photos', 'Photo', t.photos.length ? t.photos.length + ' photo' + (t.photos.length > 1 ? 's' : '') : '', false);
     h += '</div>';
-    h += '<div class="m-bas"><button class="m-bouton m-bouton-jaune" data-a="valider">Valider</button></div>';
+    h += '' + basFormulaire() + '';
     return h;
   };
 
@@ -588,7 +864,7 @@
     h += '<label class="m-etiquette" for="p-commentaire">Commentaire</label><textarea id="p-commentaire" class="m-input m-texte m-texte-court" data-champ="commentaire" maxlength="2000">' + esc(t.commentaire) + '</textarea>';
     h += '<p class="m-duree" aria-live="polite">' + (d != null && !finAvantDebut(t) ? dureeTexte(d) : '–') + '</p>';
     h += '<p class="m-doux" style="text-align:center">Durée = fin − début − pause.</p>';
-    h += '<div class="m-bas"><button class="m-bouton m-bouton-jaune" data-a="valider">Valider</button></div>';
+    h += '' + basFormulaire() + '';
     return h;
   };
 
@@ -617,7 +893,7 @@
     h += '</div><div class="m-lignes" style="margin-top:12px">';
     h += ligne('produits', 'Produits', t.produits.length ? t.produits.map(function (p) { return esc(p.nom) + (p.total != null ? ' ' + nbLibre(p.total) : ''); }).join(', ') : '', false);
     h += ligne('remarque', 'Remarque', t.remarque ? esc(t.remarque.length > 60 ? t.remarque.slice(0, 60) + '…' : t.remarque) : '', false);
-    h += '</div><div class="m-bas"><button class="m-bouton m-bouton-jaune" data-a="valider">Valider</button></div>';
+    h += '</div>' + basFormulaire() + '';
     return h;
   };
   vues.devis = function () {
@@ -630,7 +906,7 @@
       '<textarea class="m-input m-texte m-texte-court" data-champ="texte" maxlength="5000" placeholder="Déchaumage de 12 ha en septembre, deux passages… (le micro du clavier peut dicter)">' + esc(t.texte) + '</textarea></label>';
     h += '<label class="m-etiquette">Prix convenu (€ HTVA) <span class="m-doux">facultatif</span><input class="m-input" inputmode="decimal" value="' + esc(t.prix) + '" data-champ="prix"></label>';
     h += '<div class="m-lignes" style="margin-top:12px">' + ligne('remarque', 'Remarque', t.remarque ? esc(t.remarque.length > 60 ? t.remarque.slice(0, 60) + '…' : t.remarque) : '', false) + '</div>';
-    h += '<div class="m-bas"><button class="m-bouton m-bouton-jaune" data-a="valider">Valider</button></div>';
+    h += '' + basFormulaire() + '';
     return h;
   };
   vues.materiel = function () {
@@ -660,7 +936,7 @@
     h += '<p class="m-etiquette" id="m-citerne-titre">Citerne' + (!t.citerne_id ? ' <span class="m-rouge">à choisir</span>' : '') + '</p><div class="m-liste" role="group" aria-labelledby="m-citerne-titre">';
     (L.citernes || []).forEach(function (c) { h += '<button class="m-choix' + (t.citerne_id === c.id ? ' m-actif' : '') + '" data-a="choisir_citerne" data-id="' + c.id + '">' + esc(c.nom) + ' <span class="m-sous">' + esc(c.carburant) + '</span></button>'; });
     h += '</div><label class="m-etiquette">Compteur (h) <span class="m-doux">conseillé, pour la consommation</span><input class="m-input" inputmode="decimal" value="' + esc(t.compteur) + '" data-champ="compteur"></label>';
-    h += '<div class="m-bas"><button class="m-bouton m-bouton-jaune" data-a="valider">Valider</button></div>';
+    h += '' + basFormulaire() + '';
     return h;
   };
 
@@ -865,6 +1141,7 @@
           : '<span class="m-carte-type">Travail</span><strong>' + esc(c ? c.nom : 'Client ?') + '</strong><span>' + esc(o ? o.nom : 'Outil ?') + '</span>') +
         '<span class="m-sous">' + esc(jourTexte(e.date)) + (e.type === 'plein' || e.type === 'devis' ? '' : ' · ' + esc(e.debut || '?') + ' → ' + esc(e.fin || '?')) + '</span>' +
         (attente ? '<span class="m-attente">⏱ partira au retour du réseau</span>' : m.length ? '<span class="m-manque">Manque : ' + esc(m.join(', ')) + '</span>' : '<span class="m-pret">Prêt</span>') +
+        (e.note_son ? '<span class="m-sous">' + esc(e.note_son) + '</span>' : '') +
         (e.erreur ? '<span class="m-manque">' + esc(e.erreur) + '</span>' : '') + '</button>' +
         '<div class="m-carte-actions">' +
         (!attente && !m.length ? '<button class="m-bouton m-bouton-jaune" data-a="envoyer" data-id="' + esc(e.uuid) + '">Envoyer</button>' : '') +
@@ -885,7 +1162,10 @@
     var e = ecran();
     if (!L && e.nom !== 'accueil' && e.nom !== 'encours') { pile = [{ nom: 'accueil' }]; }
     var actif = document.activeElement; var focusChamp = actif && actif.getAttribute && actif.getAttribute('data-champ');
-    racine.innerHTML = vues[ecran().nom]();
+    var html = vues[ecran().nom]();
+    if (FORMULAIRES.indexOf(ecran().nom) >= 0) html = html.replace('</header>', '</header>' + bandeauDictee());   // fiche 13 : sous le titre
+    racine.innerHTML = html;
+    flashes = {};
     if (focusChamp === 'recherche') { var r = racine.querySelector('[data-champ="recherche"]'); if (r) { r.focus(); r.setSelectionRange(r.value.length, r.value.length); } }
   }
 
@@ -949,6 +1229,11 @@
       case 'choisir_type_entretien': t.type_id = +id; produitsHabituels(t); afficher(); break;
       case 'choisir_citerne': t.citerne_id = +id; afficher(); break;
       case 'encours': ouvrir('encours'); break;
+      case 'dicter': if (dictee) arreterDictee(); else demarrerDictee(); break;
+      case 'discuter': ouvrir('discuter'); chargerConversation(); break;
+      case 'micro_mia': if (dictee) arreterDictee(); else demarrerDicteeMia(); break;
+      case 'envoyer_question': envoyerQuestion(); break;
+      case 'ouvrir_formulaire': ouvrirFormulaire(+b.getAttribute('data-i')); break;
       case 'heures': case 'client': case 'tracteur': case 'outil': case 'produits': case 'remarque': case 'photos':
         ouvrir(a); break;
       case 'parcelles':
@@ -1004,6 +1289,7 @@
         t.photos = t.photos.filter(function (x) { return x !== id; });
         effacer('photos', id); afficher(); break;
       case 'valider': {
+        if (dictee) arreterDictee();
         recalculer(t); t.erreur = null; t.etat = 'en_cours';
         ecrire('elements', JSON.parse(JSON.stringify(t))).then(rechargerElements).then(function () {
           var m = manques(t);
@@ -1082,6 +1368,7 @@
       return;
     }
     if (ch === 'remarque') { t.remarque = el.value.slice(0, 5000); return; }
+    if (ch === 'question') { conv.brouillon = el.value.slice(0, 1000); return; }
     if (ch === 'commentaire') { t.commentaire = el.value.slice(0, 2000); return; }
     if (ch === 'quantite') {
       var v = t.quantites[ecran().id] || (t.quantites[ecran().id] = {});

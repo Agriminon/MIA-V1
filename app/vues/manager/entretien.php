@@ -76,6 +76,7 @@ $lignesProduits = array_merge($produits, array_fill(0, max(2, 4 - count($produit
   </fieldset>
 </form>
 <?php if ($x): ?>
+<?= $x ? rendre('partiels/dictees', ['type' => 'entretien', 'uuid' => $x['uuid'] ?? null]) : '' ?>
 <section class="carte"><h2>Historique</h2>
   <?php if (!$historique): ?><p class="vide">Rien pour l'instant.</p><?php else: ?>
   <ul class="liste-historique"><?php foreach ($historique as $hh): ?><li><?= e(str_replace('le travail', "l'entretien", phrase_historique($hh))) ?></li><?php endforeach; ?></ul><?php endif; ?>

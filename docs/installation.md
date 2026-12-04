@@ -29,3 +29,15 @@ Le fichier `.htaccess` bloque l'accès web aux dossiers `app`, `database`, `outi
 ## Chez OVH (avec SSH)
 
 Mêmes étapes 1 à 4, puis `php outils/migrer.php` et `php outils/creer_gerant.php`.
+
+## Intelligence artificielle (fiche 13)
+
+Sans clé, Mia comprend déjà les dictées simples (noms, surnoms, nombres, heures) et répond sur les entretiens et les notes de réglage.
+
+Pour les phrases plus libres et pour « Discuter avec Mia », il faut une clé de l'API Claude (Anthropic) :
+
+1. Créer un compte sur console.anthropic.com, avec un plafond de dépenses mensuel (quelques dizaines d'euros au départ, cahier 13).
+2. Créer une clé et la coller **directement sur le serveur**, dans `config.local.php` : `'ia_cle' => '…'`. Ne jamais l'envoyer par message ni la mettre sur GitHub.
+3. Le coût de chaque appel est suivi dans Paramètres, « Consignes et coût de l'IA ».
+
+La transcription des sons enregistrés sans réseau n'est pas encore branchée (l'API Claude ne lit pas le son) : les sons sont gardés et le bureau peut les écouter dans le travail.

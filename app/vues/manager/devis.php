@@ -92,6 +92,7 @@ for ($i = 0; $i < $vides; $i++) $aAfficher[] = ['description' => '', 'quantite' 
   </fieldset>
 </form>
 <?php if ($d): ?>
+<?= $d ? rendre('partiels/dictees', ['type' => 'devis', 'uuid' => $d['uuid'] ?? null]) : '' ?>
 <section class="carte"><h2>Historique</h2>
   <?php if (!$historique): ?><p class="vide">Rien pour l'instant.</p><?php else: ?>
   <ul class="liste-historique"><?php foreach ($historique as $hh): ?><li><?= e(str_replace('le travail', 'le devis', phrase_historique($hh))) ?></li><?php endforeach; ?></ul><?php endif; ?>

@@ -351,3 +351,35 @@ input.modifie, select.modifie { border-color: var(--texte) !important; }
 .liste-surveiller { list-style: none; padding: 0; margin: 0; }
 .liste-surveiller li { padding: 8px 0; border-bottom: 1px solid var(--bord, #e5e2da); }
 .liste-surveiller li:last-child { border-bottom: 0; }
+
+/* Fiche 13 : Mia (discussion au bureau, dictées, remarques de l'IA) */
+.discussion { max-width: 760px; display: flex; flex-direction: column; gap: 10px; }
+.bulle { max-width: 80%; padding: 10px 14px; border-radius: 16px; line-height: 1.4; position: relative; }
+.bulle-moi { align-self: flex-end; background: var(--jaune, #FFD400); }
+.bulle-mia { align-self: flex-start; background: #F1F1EE; }
+.bulle-heure { display: block; font-size: 12px; color: var(--texte-doux); margin-top: 4px; }
+.discussion-champ { display: flex; gap: 8px; margin-top: 8px; }
+.discussion-champ input { flex: 1; }
+.dictees { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+.dictees li { background: #F7F7F4; border-radius: 12px; padding: 10px 12px; }
+.dictees audio { width: 100%; margin-top: 6px; }
+.remarques-ia { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+.remarques-ia li { display: flex; gap: 10px; align-items: center; justify-content: space-between; background: #FFF6DB; border-radius: 12px; padding: 10px 12px; }
+
+/* Fiche 13 : dictée et Discuter avec Mia sur le mobile */
+.m-micro { flex: 0 0 auto !important; min-width: 120px; }
+.m-ecoute { background: var(--rouge-clair); border-color: var(--rouge-clair); animation: m-pulse 1.2s ease-in-out infinite; }
+@keyframes m-pulse { 50% { opacity: .65; } }
+.m-dictee { position: sticky; top: 0; z-index: 5; display: flex; gap: 8px; align-items: flex-start; margin: 0 0 10px; padding: 10px 12px; border-radius: 12px; background: #2B2C27; color: var(--clair); font-size: 14px; line-height: 1.35; }
+.m-dictee em { color: #B9BAB3; }
+.m-dictee-point { flex: 0 0 10px; height: 10px; margin-top: 4px; border-radius: 50%; background: var(--rouge-clair); animation: m-pulse 1s infinite; }
+.m-flash { animation: m-flash 1.4s ease-out 1; }
+@keyframes m-flash { 0% { background: var(--jaune); color: var(--texte); } 100% { } }
+.m-bulles { display: flex; flex-direction: column; gap: 10px; margin: 12px 0; }
+.m-bulle { max-width: 85%; padding: 12px 14px; border-radius: 16px; font-size: 17px; line-height: 1.4; }
+.m-bulle-moi { align-self: flex-end; background: var(--jaune); color: var(--texte); }
+.m-bulle-mia { align-self: flex-start; background: var(--anthracite-clair); color: var(--clair); border: 2px solid #55564F; }
+.m-bulle .m-bouton { margin-top: 10px; width: 100%; }
+.m-bas-question textarea { flex: 1; min-height: 56px; font-size: 17px; }
+.m-bas-question .m-micro { min-width: 64px; }
+.m-bas-question .m-bouton-jaune { flex: 0 0 auto; }

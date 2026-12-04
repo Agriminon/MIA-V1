@@ -31,6 +31,13 @@ if (est_post()) {
         flash('Travail archivé. Il reste visible dans « Archivés ».');
         rediriger('travaux', ['onglet' => $t['statut'] === 'valide' ? 'realises' : 'a_valider']);
     }
+    if ($t && $action === 'ignorer_remarque' && table_existe('ia_remarques')) {   // fiche 13
+        if (!$modifiable) { flash('Vous ne pouvez pas modifier ce travail.', 'erreur'); rediriger('travail', ['id' => $id]); }
+        require_once MIA_RACINE . '/app/lib/ia.php';
+        ignorer_remarque($id, (int)($_POST['remarque_id'] ?? 0));
+        flash('Remarque ignorée.');
+        rediriger('travail', ['id' => $id]);
+    }
     if ($t && $action === 'desarchiver') {
         exiger($module, 'supprimer');
         desarchiver_travail($id);
@@ -74,6 +81,10 @@ if (est_post()) {
     }
     $r = enregistrer_travail($d, $t ? $id : null);
     $id = $r['id'];
+    if ($t && table_existe('ia_corrections')) {   // fiche 13 : Mia apprend des corrections du bureau
+        require_once MIA_RACINE . '/app/lib/ia.php';
+        noter_corrections_travail($id);
+    }
     $msg = $r['messages'];
     if ($action === 'valider') {
         $manque = valider_travail($id);
@@ -99,7 +110,16 @@ $outil = $t && $t['outil_id'] ? outil_pour_formulaire((int)$t['outil_id']) : nul
 $parcellesCochees = $t ? parcelles_travail($id) : [];
 $parcellesClient = $t && $t['client_id'] ? parcelles_du_client((int)$t['client_id'], substr((string)($t['date_debut'] ?: date('Y-m-d')), 0, 10)) : [];
 
+// Fiche 13 : phrases dictées et remarques de l'IA.
+$dictees = []; $remarques = [];
+if ($t && table_existe('dictees')) {
+    require_once MIA_RACINE . '/app/lib/ia.php';
+    $dictees = dictees_de('travail', $t['uuid']);
+    $remarques = remarques_travail($id, $t['statut'] === 'a_valider' && !$t['archive_le']);
+}
+
 page('manager/travail', [
+    'dictees' => $dictees, 'remarques' => $remarques,
     'titre' => $t ? 'Travail' . ($t['client_nom'] ? ' · ' . $t['client_nom'] : '') : 'Nouveau travail',
     'menu_actif' => 'travaux',
     't' => $t,

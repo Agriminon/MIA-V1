@@ -1,5 +1,5 @@
 <?php
-// Fiches 7, 10, 11 et 12 : reçoit un élément envoyé par le téléphone (travail, prestation, entretien, plein ou devis). Un numéro unique déjà reçu est ignoré.
+// Fiches 7, 10, 11, 12 et 13 : reçoit un élément envoyé par le téléphone (travail, prestation, entretien, plein ou devis). Un numéro unique déjà reçu est ignoré.
 require_once MIA_RACINE . '/app/lib/travaux.php';
 if (!est_post()) json(['erreur' => 'methode'], 405);
 $u = api_utilisateur();
@@ -19,5 +19,10 @@ if ($type === 'prestation') {   // fiche 10 : relevé d'heures
     $r = recevoir_travail($e, $u);
 } else {
     json(['ok' => false, 'erreur' => 'Type inconnu.'], 400);
+}
+// Fiche 13 : les phrases dictées sont gardées avec l'élément, pour le bureau.
+if ($r['ok'] && !empty($e['dictees']) && table_existe('dictees')) {
+    require_once MIA_RACINE . '/app/lib/ia.php';
+    enregistrer_dictees($type, (string)($e['uuid'] ?? ''), $e['dictees'], $u);
 }
 json($r, $r['ok'] ? 200 : 422);
