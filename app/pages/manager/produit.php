@@ -68,6 +68,7 @@ if ($onglet === 'composition') {
     $donnees['npk'] = $erreurs ? (array)($_POST['npk'] ?? []) : array_map(fn($v) => $v === null ? '' : nombre_fr((float)$v), array_intersect_key(npk_produit($id), ELEMENTS_ENGRAIS));
 }
 if ($onglet === 'facturation') $donnees['prixClients'] = prix_clients_produit($id);
+if ($onglet === 'travaux') { require_once MIA_RACINE . '/app/lib/travaux_bureau.php'; $donnees['travaux'] = peut('travaux_realises') || peut('travaux_a_valider') ? chercher_travaux(['onglet' => 'tous', 'produit_id' => $id, 'limite' => 200]) : []; }
 if ($onglet === 'notes') $donnees['notes'] = notes_de('produit', $id);
 if ($onglet === 'fichiers') $donnees['fichiers'] = fichiers_de('produit', $id);
 if ($onglet === 'historique') $donnees['historique'] = historique_de('produit', $id, 200);

@@ -43,8 +43,9 @@
     <?php endif; ?>
   </dl></section>
 </div>
+<?php elseif ($onglet === 'travaux'): ?><?= rendre('partiels/travaux_fiche', ['travaux' => $travaux]) ?>
 <?php elseif (in_array($onglet, ['travaux', 'entretiens', 'statistiques'], true)): ?>
-  <section class="carte"><p class="vide"><?= $onglet === 'entretiens' ? 'Les entretiens et pleins arrivent avec la fiche 11.' : 'Cet onglet se remplira quand les travaux existeront (fiche 8).' ?></p></section>
+  <section class="carte"><p class="vide"><?= $onglet === 'entretiens' ? 'Les entretiens et pleins arrivent avec la fiche 11.' : 'Les statistiques arrivent avec une prochaine fiche.' ?></p></section>
 <?php elseif ($onglet === 'notes'): ?><?= rendre('partiels/notes', ['notes' => $notes, 'module' => 'tracteurs']) ?>
 <?php elseif ($onglet === 'fichiers'): ?><?= rendre('partiels/fichiers', ['fichiers' => $fichiers, 'module' => 'tracteurs']) ?>
 <?php elseif ($onglet === 'historique'): ?><?= rendre('partiels/historique', ['historique' => $historique]) ?>

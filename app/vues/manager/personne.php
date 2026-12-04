@@ -82,8 +82,9 @@ $v = $_POST ?? [];
     <?php endif; ?>
   </section>
 </div>
+<?php elseif ($onglet === 'travaux'): ?><?= rendre('partiels/travaux_fiche', ['travaux' => $travaux]) ?>
 <?php elseif (in_array($onglet, ['travaux', 'heures', 'statistiques'], true)): ?>
-  <section class="carte"><p class="vide"><?= $onglet === 'heures' ? 'Les relevés d\'heures arrivent avec la fiche 10.' : 'Cet onglet se remplira quand les travaux existeront (fiche 8).' ?></p></section>
+  <section class="carte"><p class="vide"><?= $onglet === 'heures' ? 'Les relevés d\'heures arrivent avec la fiche 10.' : 'Les statistiques arrivent avec une prochaine fiche.' ?></p></section>
 <?php elseif ($onglet === 'notes'): ?><?= rendre('partiels/notes', ['notes' => $notes, 'module' => 'personnel']) ?>
 <?php elseif ($onglet === 'fichiers'): ?><?= rendre('partiels/fichiers', ['fichiers' => $fichiers, 'module' => 'personnel']) ?>
 <?php elseif ($onglet === 'historique'): ?><?= rendre('partiels/historique', ['historique' => $historique]) ?>

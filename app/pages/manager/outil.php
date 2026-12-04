@@ -103,6 +103,7 @@ if ($onglet === 'prix') {
     $donnees['prixTracteurs'] = prix_speciaux_tracteurs($id);
     $donnees['tracteurs'] = array_column(lignes('SELECT id, nom FROM tracteurs WHERE archive_le IS NULL ORDER BY nom'), 'nom', 'id');
 }
+if ($onglet === 'travaux') { require_once MIA_RACINE . '/app/lib/travaux_bureau.php'; $donnees['travaux'] = peut('travaux_realises') || peut('travaux_a_valider') ? chercher_travaux(['onglet' => 'tous', 'outil_id' => $id, 'limite' => 200]) : []; }
 if ($onglet === 'notes') $donnees['notes'] = notes_de('outil', $id);
 if ($onglet === 'fichiers') $donnees['fichiers'] = fichiers_de('outil', $id);
 if ($onglet === 'historique') $donnees['historique'] = historique_de('outil', $id, 300);

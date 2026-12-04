@@ -85,6 +85,7 @@ $onglets = ['infos' => 'Infos', 'travaux' => 'Travaux', 'heures' => 'Heures', 's
 $onglet = array_key_exists($_GET['onglet'] ?? '', $onglets) ? $_GET['onglet'] : 'infos';
 $donnees = ['titre' => $p['prenom'] . ' ' . $p['nom'], 'menu_actif' => 'personnel', 'p' => $p, 'u' => $u, 'onglets' => $onglets, 'onglet' => $onglet, 'erreursAcces' => $erreursAcces];
 if ($onglet === 'infos' && $u) $donnees['appareils'] = appareils_de((int)$u['id']);
+if ($onglet === 'travaux') { require_once MIA_RACINE . '/app/lib/travaux_bureau.php'; $donnees['travaux'] = peut('travaux_realises') || peut('travaux_a_valider') ? chercher_travaux(['onglet' => 'tous', 'ouvrier_id' => $id, 'limite' => 200]) : []; }
 if ($onglet === 'notes') $donnees['notes'] = notes_de('personne', $id);
 if ($onglet === 'fichiers') $donnees['fichiers'] = fichiers_de('personne', $id);
 if ($onglet === 'historique') {

@@ -51,7 +51,7 @@ Elles viennent des fiches de fonctions :
 | 5 | Produits | ✅ |
 | 6 | Comptes et droits | ✅ |
 | 7 | Appli chauffeur : travail | ✅ |
-| 8 | Travaux à valider | à faire |
+| 8 | Travaux à valider | ✅ |
 | 9 | Prix et lignes à facturer | à faire |
 | 10 | Relevé d'heures | à faire |
 | 11 | Entretiens et pleins | à faire |

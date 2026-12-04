@@ -292,3 +292,36 @@ body.mobile button { font-family: inherit; }
 .m-carte-actions .m-bouton-jaune { flex: 1; }
 .m-envoyes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .m-envoyes li { padding: 10px 12px; border-radius: 12px; background: #34352F; }
+
+/* Fiche 8 : travaux à valider */
+.filtres-travaux { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: flex-end; margin-bottom: 12px; }
+.filtres-travaux label { display: flex; flex-direction: column; gap: 2px; font-size: 13px; color: var(--texte-doux); }
+.filtres-travaux select, .filtres-travaux input[type=date] { min-height: 46px; border: 1px solid var(--bord-fort); border-radius: 12px; padding: 0 10px; font: inherit; font-size: 15px; color: var(--texte); background: #fff; }
+.filtre-inactif { color: var(--gris); cursor: default; border-style: dashed; }
+.filtre .badge { font-size: 12px; padding: 1px 7px; }
+.tableau-travaux td { border-top: 2px solid var(--bord-fort); }
+.tableau-travaux .sans-retour { white-space: nowrap; }
+.tableau-travaux tr.arrive td { background: #FFF6CC; transition: background 1s; }
+.manque { color: var(--rouge); font-weight: 600; }
+.travail-entete { position: sticky; top: 0; z-index: 5; background: var(--fond, #F5F5F0); padding: 8px 0; }
+.travail-actions { justify-content: flex-end; }
+.bouton-grise { opacity: .55; }
+.bouton-off { opacity: .4; pointer-events: none; }
+.menu-plus { position: relative; }
+.menu-plus summary { list-style: none; cursor: pointer; }
+.menu-plus summary::-webkit-details-marker { display: none; }
+.menu-plus-contenu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 10; width: 280px; background: #fff; border: 1px solid var(--bord-fort); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.12); }
+.menu-plus-contenu .lien-bouton { text-align: left; padding: 6px 0; font-weight: 600; }
+.menu-plus-contenu input { min-height: 40px; border: 1px solid var(--bord-fort); border-radius: 8px; padding: 0 8px; font: inherit; }
+.travail-blocs fieldset { border: 0; margin: 0; padding: 0; min-width: 0; display: flex; flex-direction: column; gap: 20px; }
+.travail-blocs h3 { margin: 20px 0 8px; font-size: 16px; }
+.travail-blocs .grille-champs { margin-bottom: 12px; }
+.travail-blocs select, .travail-blocs input[type=datetime-local], .travail-blocs input[type=number], .travail-blocs input[inputmode], .travail-blocs textarea { min-height: 44px; border: 1px solid var(--bord-fort); border-radius: 10px; padding: 4px 10px; font: inherit; background: #fff; }
+.champ-manque label, .champ-manque > .etiquette-champ { color: var(--rouge); }
+.champ-manque select, .champ-manque input { border: 2px solid var(--rouge) !important; }
+.etiquette-champ { font-size: 14px; font-weight: 600; }
+.duree-calculee { font-family: 'Barlow Condensed', sans-serif; font-size: 26px; }
+.photos-travail { display: flex; flex-wrap: wrap; gap: 10px; }
+.photos-travail img { width: 120px; height: 120px; object-fit: cover; border-radius: 10px; border: 1px solid var(--bord-fort); }
+.avertissement.manques { border-color: var(--rouge); background: #FDE8E9; }
+.tableau-formulaire td.nombre input { max-width: 140px; margin-left: auto; display: block; }

@@ -9,7 +9,9 @@ return [
 
     // MIA Manager
     'accueil'     => 'manager/accueil.php',
-    'travaux'     => 'manager/bientot.php',
+    'travaux'     => 'manager/travaux.php',
+    'travail'     => 'manager/travail.php',
+    'photo-travail' => 'manager/photo_travail.php',
     'planning'    => 'manager/bientot.php',
     'clients'     => 'manager/clients.php',
     'client'      => 'manager/client.php',
