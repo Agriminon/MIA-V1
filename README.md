@@ -47,7 +47,7 @@ Elles viennent des fiches de fonctions :
 | 1 | Clients | ✅ |
 | 2 | Parcelles et assolements | ✅ |
 | 3 | Tracteurs | ✅ |
-| 4 | Outils | à faire |
+| 4 | Outils | ✅ |
 | 5 | Produits | à faire |
 | 6 | Comptes et droits | à faire |
 | 7 | Appli chauffeur : travail | à faire |
