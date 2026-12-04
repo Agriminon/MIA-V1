@@ -58,8 +58,12 @@ function moi(): ?array
          WHERE u.id = ? AND u.actif = 1',
         [$id]
     );
+    // Téléphone déconnecté par le bureau : la session en cours s'arrête aussi.
+    if ($u && !empty($_SESSION['appareil_id']) && valeur('SELECT revoque_le FROM appareils WHERE id = ?', [$_SESSION['appareil_id']])) {
+        $u = null;
+    }
     if (!$u) {
-        unset($_SESSION['utilisateur_id']);
+        unset($_SESSION['utilisateur_id'], $_SESSION['appareil_id']);
         return $cache = null;
     }
     return $cache = $u;
@@ -158,6 +162,7 @@ function retenir_appareil(int $utilisateurId): void
         'cree_le' => date('Y-m-d H:i:s'),
         'dernier_acces' => date('Y-m-d H:i:s'),
     ]);
+    $_SESSION['appareil_id'] = $id;
     $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off');
     setcookie('mia_appareil', $id . ':' . $jeton, [
         'expires' => time() + APPAREIL_JOURS * 86400,

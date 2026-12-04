@@ -1,5 +1,9 @@
+<?php require_once MIA_RACINE . '/app/lib/personnel.php'; ?>
 <header class="entete"><h1>Paramètres</h1></header>
+<?= sous_menu_parametres('parametres') ?>
 <section class="compteurs">
   <?php if (table_existe('types_cultures')): ?><a class="compteur" href="<?= e(url('parametres-cultures')) ?>"><p>Listes</p><strong style="font-size:24px">Types de cultures</strong></a><?php endif; ?>
+  <?php if (table_existe('produits_categories')): ?><a class="compteur" href="<?= e(url('produits-categories')) ?>"><p>Listes</p><strong style="font-size:24px">Catégories de produits</strong></a><?php endif; ?>
+  <?php if (est_gerant()): ?><a class="compteur" href="<?= e(url('utilisateurs')) ?>"><p>Accès</p><strong style="font-size:24px">Utilisateurs et droits</strong></a><?php endif; ?>
+  <a class="compteur" href="<?= e(url('droits-mia')) ?>"><p>Mobile</p><strong style="font-size:24px">Droits de Mia</strong></a>
 </section>
-<p class="aide">Les autres réglages (utilisateurs et droits, tracteurs, outils, prix…) arrivent avec leurs fiches.</p>

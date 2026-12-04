@@ -185,3 +185,14 @@ tfoot td { border-top: 2px solid var(--texte); padding: 10px 8px; }
 .tableau-formulaire input:not([type=checkbox]), .tableau-formulaire select { min-height: 40px; border: 1px solid var(--bord-fort); border-radius: 8px; padding: 4px 8px; font: inherit; width: 100%; min-width: 80px; background: #fff; }
 .tableau-formulaire input[type=checkbox] { width: 22px; height: 22px; }
 .ligne-erreur td { background: #FDE8E9; }
+
+/* Fiche 6 : personnel et comptes */
+.pastille-grande { width: 18px; height: 18px; border-radius: 9px; vertical-align: 2px; }
+.infos-dl { margin: 0 0 12px; display: grid; grid-template-columns: minmax(110px, 40%) 1fr; gap: 6px 12px; font-size: 15px; }
+.infos-dl dt { color: var(--texte-doux); } .infos-dl dd { margin: 0; }
+.liste-appareils { list-style: none; margin: 0 0 14px; padding: 0; }
+.liste-appareils li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--bord); }
+.ligne-formulaire { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; margin: 10px 0 14px; }
+.ligne-formulaire .champ { flex: 1 1 220px; margin: 0; }
+.tableau .centre { text-align: center; }
+.tableau-droits input[type=checkbox] { width: 20px; height: 20px; }
