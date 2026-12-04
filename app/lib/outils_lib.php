@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 const TYPES_QUANTITE = ['surface' => 'Surface', 'duree' => 'Durée', 'autre' => 'Autre'];
 const PAS_SAISIE = ['0.10' => 'par 0,1', '0.25' => 'par 0,25', '1.00' => 'par unité'];
-const TAUX_TVA = ['0.0' => '0 %', '6.0' => '6 %', '12.0' => '12 %', '21.0' => '21 %'];
 
 function parametre(string $cle, ?string $defaut = null): ?string
 {

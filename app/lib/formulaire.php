@@ -10,6 +10,9 @@ function post_texte(string $nom, int $max = 255): ?string
     return mb_substr($v, 0, $max);
 }
 
+/** Taux de TVA belges proposés partout (outils, produits). */
+const TAUX_TVA = ['0.0' => '0 %', '6.0' => '6 %', '12.0' => '12 %', '21.0' => '21 %'];
+
 function post_entier(string $nom): ?int
 {
     $v = trim((string)($_POST[$nom] ?? ''));
