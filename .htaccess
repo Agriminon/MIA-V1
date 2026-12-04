@@ -1,0 +1,7 @@
+# MIA : toutes les pages passent par index.php
+Options -Indexes
+RewriteEngine On
+RewriteRule ^(app|database|outils|tests|fichiers)(/|$) - [F,L]
+RewriteRule ^config\. - [F,L]
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteRule ^ index.php [QSA,L]

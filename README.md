@@ -1,3 +1,66 @@
 # MIA V1
 
-Application de gestion d'Agri Minon (travaux agricoles). PHP et MySQL, hébergement OVH.
+MIA est l'application de gestion d'**Agri Minon** (travaux agricoles, Brabant wallon et Hainaut).
+
+> « Je travaille, je parle, MIA comprend et prépare ; je garde le contrôle des validations. »
+
+- **MIA Manager** (bureau, ordinateur) : planning, travaux à valider, clients, personnel, matériel…
+- **MIA Mobile** (chauffeurs, téléphone) : encodage rapide des travaux sur le terrain.
+
+Les deux utilisent la même base de données.
+
+## Technique
+
+- PHP 8.1 ou plus, MySQL 5.7+ ou MariaDB 10.4+ (hébergement OVH).
+- Aucune bibliothèque à installer : du PHP simple, une page = un fichier.
+- Toutes les pages passent par `index.php?p=nom-de-la-page` (liste dans `app/routes.php`).
+
+| Dossier | Contenu |
+|---|---|
+| `app/lib` | outils communs : base de données, connexion et droits, historique, formulaires |
+| `app/pages` | le code de chaque page (`manager/…` pour le bureau, `mobile/…` pour les chauffeurs) |
+| `app/vues` | l'affichage de chaque page (HTML) |
+| `assets` | `mia.css` (charte) et `mia.js` |
+| `database/migrations` | les changements de la base, numérotés, à exécuter dans l'ordre |
+| `outils` | scripts à lancer en ligne de commande (mise à jour de la base, comptes, données de démo) |
+| `fichiers` | fichiers envoyés (photos, PDF) ; non accessible depuis le web |
+
+## Installer
+
+Voir [docs/installation.md](docs/installation.md).
+
+## Règles communes
+
+Elles viennent des fiches de fonctions :
+- **On n'efface rien** : on archive (colonne `archive_le`, vide = actif), avec confirmation.
+- **Historique** : chaque création, modification et archivage va dans la table `historique`.
+- **Droits** : 4 droits par module pour le bureau (Ajouter, Consulter, Modifier, Supprimer). Un bouton interdit n'est pas affiché, et le serveur vérifie toujours.
+- **Listes** : toutes les listes de choix viennent de la base.
+- **Données de démo** : uniquement fictives.
+- **Mots de passe** : jamais dans le code ni sur GitHub (`config.local.php` est ignoré).
+
+## Avancement
+
+| Fiche | Fonction | État |
+|---|---|---|
+| 0 | Base : connexion, menu, droits, historique | ✅ |
+| 1 | Clients | à faire |
+| 2 | Parcelles et assolements | à faire |
+| 3 | Tracteurs | à faire |
+| 4 | Outils | à faire |
+| 5 | Produits | à faire |
+| 6 | Comptes et droits | à faire |
+| 7 | Appli chauffeur : travail | à faire |
+| 8 | Travaux à valider | à faire |
+| 9 | Prix et lignes à facturer | à faire |
+| 10 | Relevé d'heures | à faire |
+| 11 | Entretiens et pleins | à faire |
+| 12 | Devis du chauffeur | à faire |
+| 13 | Dictée et Discuter avec Mia | à faire |
+| 14 | Accueil du Manager | à faire |
+| 15 | Planning manuel | à faire |
+| 16 | Stocks | à faire |
+| 17 | Pro forma et documents | à faire |
+| 18 | Accès client | à faire |
+| 19 | Karnott, exports, carte | à faire |
+| 20 | Import LÉA | à faire |
