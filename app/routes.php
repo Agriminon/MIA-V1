@@ -59,6 +59,8 @@ return [
     'parametres'  => 'manager/parametres.php',
     'parametres-ia' => 'manager/parametres_ia.php',
     'mia'         => 'manager/mia.php',
+    'recherche'   => 'manager/recherche.php',
+    'parametres-accueil' => 'manager/parametres_accueil.php',
     'dictee-son'  => 'manager/dictee_son.php',
 
     // MIA Mobile
@@ -73,4 +75,5 @@ return [
     'api-comprendre' => 'api/comprendre.php',      // fiche 13
     'api-dictee-audio' => 'api/dictee_audio.php',
     'api-discuter'  => 'api/discuter.php',
+    'api-accueil'   => 'api/accueil.php',        // fiche 14
 ];

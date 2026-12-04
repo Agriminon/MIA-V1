@@ -231,3 +231,44 @@ document.addEventListener('change', function (ev) {
     out.textContent = tot.toLocaleString('fr-BE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
   });
 })();
+
+// Fiche 14 : recherche de l'en-tête (clients, parcelles, travaux). 2 lettres au moins, Entrée ouvre le premier.
+(function () {
+  'use strict';
+  var form = document.querySelector('[data-recherche-globale]');
+  if (!form) return;
+  var champ = form.querySelector('input[name="q"]');
+  var boite = form.querySelector('.recherche-resultats');
+  var adresse = form.getAttribute('data-recherche-globale');
+  var minuterie = null; var dernier = '';
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function fermer() { boite.hidden = true; champ.setAttribute('aria-expanded', 'false'); }
+  function montrer(r) {
+    var groupes = [['clients', 'Clients'], ['parcelles', 'Parcelles'], ['travaux', 'Travaux']];
+    var h = '';
+    groupes.forEach(function (g) {
+      if (!r[g[0]] || !r[g[0]].length) return;
+      h += '<h3>' + g[1] + '</h3>' + r[g[0]].map(function (x) { return '<a href="' + esc(x.url) + '">' + esc(x.titre) + (x.detail ? '<span>' + esc(x.detail) + '</span>' : '') + '</a>'; }).join('');
+    });
+    boite.innerHTML = h || '<p class="vide">Rien trouvé.</p>';
+    boite.hidden = false; champ.setAttribute('aria-expanded', 'true');
+  }
+  champ.addEventListener('input', function () {
+    var q = champ.value.trim();
+    clearTimeout(minuterie);
+    if (q.length < 2) { fermer(); return; }
+    minuterie = setTimeout(function () {
+      dernier = q;
+      fetch(adresse + '&q=' + encodeURIComponent(q), { credentials: 'same-origin' })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (r) { if (r && dernier === q) montrer(r); })
+        .catch(function () {});
+    }, 200);
+  });
+  form.addEventListener('submit', function (ev) {
+    var premier = boite.hidden ? null : boite.querySelector('a');
+    if (premier) { ev.preventDefault(); window.location = premier.getAttribute('href'); }
+  });
+  champ.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') fermer(); });
+  document.addEventListener('click', function (ev) { if (!form.contains(ev.target)) fermer(); });
+})();

@@ -103,6 +103,7 @@ function listes_mobile(array $u): array
         'tracteurs' => $tracteurs, 'outils' => $outils, 'produits' => produits_pour_mobile(),
         'options_recentes' => (object)$optionsRecentes, 'envoyes' => $envoyes,
         'arrets' => ARRETS,
+        'charge' => charge_mobile(),
     ] + $entretiens;
 }
 
@@ -317,4 +318,15 @@ function recevoir_photo(string $travailUuid, string $photoUuid, ?array $f, array
     if (!move_uploaded_file($f['tmp_name'], $complet)) return ['ok' => false, 'erreur' => 'Impossible d\'enregistrer.'];
     inserer('travaux_photos', ['travail_id' => $t['id'], 'uuid' => strtolower($photoUuid), 'chemin' => $chemin, 'prise_le' => date('Y-m-d H:i:s')]);
     return ['ok' => true, 'deja' => false];
+}
+
+/** Fiche 14 : la charge du jour pour le petit curseur de l'accueil mobile (null sans planning). */
+function charge_mobile(): ?array
+{
+    if (!table_existe('travaux')) return null;
+    require_once MIA_RACINE . '/app/lib/accueil.php';
+    if (!planning_existe()) return null;
+    $c = charge_jour(date('Y-m-d'));
+    [$o, $r] = seuils_charge();
+    return ['orange' => min(100, $o), 'rouge' => min(100, $r), 'pct' => $c['pct'], 'couleur' => $c['couleur'], 'roulent' => $c['roulent'], 'total' => $c['total']];
 }
