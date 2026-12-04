@@ -791,12 +791,20 @@
       (verts ? ' <span class="m-pastille m-pastille-verte" aria-label="' + verts + ' prêts à envoyer">' + verts + '</span>' : '') +
       (attente ? ' <span class="m-pastille m-pastille-attente" aria-label="' + attente + ' en attente de réseau">' + attente + '</span>' : '') +
       '</button></nav>' +
+      chargeMobile() +
       '<section class="m-reserve" aria-label="Planning"><p class="m-doux">Votre planning apparaîtra ici.</p></section>' +
       '<footer class="mobile-pied">' + (enLigne ? '' : '<p class="m-horsreseau">Hors réseau</p>') +
       (!L ? '<p class="m-doux">Listes pas encore chargées : connectez-vous une fois au réseau.</p>' : '') +
       '<button class="lien-bouton" data-a="deconnecter">Se déconnecter</button></footer>' +
       (ecran().volet ? voletNouveau() : '');
   };
+  function chargeMobile() {
+    var c = L && L.charge;
+    if (!c) return '';
+    var pos = Math.max(0, Math.min(100, c.pct));
+    return '<section class="m-charge" aria-label="Charge du jour"><p>Charge du jour <strong>' + c.pct + ' %</strong> · ' + c.roulent + ' tracteur' + (c.roulent > 1 ? 's' : '') + ' sur ' + c.total + '</p>' +
+      '<div class="charge-barre" style="background:linear-gradient(90deg,#6FCF73 0%,#6FCF73 ' + c.orange + '%,#FFB020 ' + c.orange + '%,#FFB020 ' + c.rouge + '%,#FF5A5F ' + c.rouge + '%,#FF5A5F 100%)"><span class="charge-curseur" style="left:' + pos + '%"></span></div></section>';
+  }
   function voletNouveau() {
     var choix = [['travail', 'Travail', true], ['entretien', 'Entretien', !!(L && L.entretiens_types)], ['prestation', 'Prestation', true], ['plein', 'Plein carburant', !!(L && L.citernes && L.citernes.length)]];
     if (PEUT_DEVIS) choix.push(['devis', 'Devis', true]);

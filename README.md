@@ -57,7 +57,7 @@ Elles viennent des fiches de fonctions :
 | 11 | Entretiens et pleins | ✅ |
 | 12 | Devis du chauffeur | ✅ |
 | 13 | Dictée et Discuter avec Mia | ✅ |
-| 14 | Accueil du Manager | à faire |
+| 14 | Accueil du Manager | ✅ |
 | 15 | Planning manuel | à faire |
 | 16 | Stocks | à faire |
 | 17 | Pro forma et documents | à faire |

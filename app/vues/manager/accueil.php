@@ -4,32 +4,37 @@
     <h1>Bonjour <?= e(moi()['prenom']) ?></h1>
   </div>
   <div class="entete-actions">
-    <form method="get" action="<?= e(url('')) ?>" role="search">
+    <form method="get" action="<?= e(url('')) ?>" role="search" class="recherche-boite" data-recherche-globale="<?= e(url('recherche', ['format' => 'json'])) ?>">
       <input type="hidden" name="p" value="recherche">
       <label class="cache" for="recherche-globale">Rechercher</label>
-      <input id="recherche-globale" name="q" class="recherche" placeholder="Rechercher un client, une parcelle, un bon…" disabled title="Arrive avec la fiche 14">
+      <input id="recherche-globale" name="q" class="recherche" placeholder="Rechercher un client, une parcelle, un bon…" autocomplete="off" minlength="2" aria-controls="recherche-resultats" aria-expanded="false">
+      <div id="recherche-resultats" class="recherche-resultats" hidden></div>
     </form>
-    <?php if (table_existe('conversations')): ?><a class="bouton bouton-jaune bouton-contour" href="<?= e(url('mia')) ?>">Demander à Mia</a><?php else: ?><button class="bouton bouton-jaune bouton-contour" disabled>Demander à Mia</button><?php endif; ?>
+    <?php if (table_existe('conversations')): ?><a class="bouton bouton-jaune bouton-contour" href="<?= e(url('mia')) ?>">Demander à Mia</a><?php endif; ?>
   </div>
 </header>
-<?php if (!empty($devisRecus)): ?>
-<section class="compteurs">
-  <a class="compteur" href="<?= e(url('proforma', ['statut' => 'recu'])) ?>"><p>Devis reçus des chauffeurs</p><strong><?= (int)$devisRecus ?></strong></a>
-</section>
-<?php endif; ?>
-<?php if (!empty($aSurveiller)): ?>
-<section class="carte">
-  <h2>À surveiller</h2>
-  <ul class="liste-surveiller">
-    <?php foreach (array_slice($aSurveiller, 0, 8) as $p): ?>
-      <li><?= pastille_echeance($p['etat']['couleur']) ?> <a href="<?= e(materiel_url($p['materiel_type'], (int)$p['materiel_id'])) ?>"><strong><?= e($p['materiel_nom']) ?></strong></a> : <?= e(mb_strtolower($p['type_nom'])) ?> <?= e($p['etat']['texte']) ?></li>
+<?php
+// Charge prévue (cahier 4.7)
+$c0 = $charges[0] ?? null;
+$couleurs = ['vert' => '#6FCF73', 'orange' => '#FFB020', 'rouge' => '#FF5A5F', 'gris' => '#B9BAB3'];
+[$sO, $sR] = seuils_charge();
+?>
+<a class="charge" href="<?= e(url('planning', ['date' => date('Y-m-d')])) ?>" aria-label="Charge de travail prévue">
+  <div class="charge-jour">
+    <div class="charge-titre"><span>Charge prévue aujourd'hui</span><strong style="color:<?= $c0 ? $couleurs[$c0['couleur']] : '#B9BAB3' ?>"><?= $c0 ? (int)$c0['pct'] . ' %' : '–' ?></strong></div>
+    <div class="charge-barre" style="background:linear-gradient(90deg,#6FCF73 0%,#6FCF73 <?= $sO ?>%,#FFB020 <?= $sO ?>%,#FFB020 <?= $sR ?>%,#FF5A5F <?= $sR ?>%,#FF5A5F 100%)">
+      <?php if ($c0): ?><span class="charge-curseur" style="left:<?= min(100, $c0['pct']) ?>%"></span><?php endif; ?>
+    </div>
+    <p class="charge-phrase"><?php if (!$c0): ?>Pas encore de planning.<?php else: ?><?= e(nombre_fr($c0['heures'], $c0['heures'] == (int)$c0['heures'] ? 0 : 1)) ?> h de travail prévues · <?= (int)$c0['roulent'] ?> <?= $c0['roulent'] > 1 ? 'tracteurs' : 'tracteur' ?> sur la route sur <?= (int)$c0['total'] ?> (<?= e(nombre_fr($c0['dispo'], $c0['dispo'] == (int)$c0['dispo'] ? 0 : 1)) ?> h disponibles)<?php endif; ?></p>
+  </div>
+  <?php if ($charges): ?>
+  <div class="charge-semaine">
+    <?php foreach (array_slice($charges, 1) as $j): ?>
+      <div><p><?= e(jour_semaine($j['date'])) ?></p><strong style="color:<?= $couleurs[$j['couleur']] ?>"><?= (int)$j['pct'] ?> %</strong></div>
     <?php endforeach; ?>
-  </ul>
-  <?php if (count($aSurveiller) > 8): ?><p><a href="<?= e(url('entretiens', ['onglet' => 'a_faire'])) ?>">Voir les <?= count($aSurveiller) ?> entretiens à faire</a></p><?php endif; ?>
-</section>
-<?php endif; ?>
-<section class="carte">
-  <h2>Bienvenue dans MIA</h2>
-  <p>La base de l'application est en place. Les modules arrivent un par un, dans l'ordre des fiches.</p>
-  <p class="aide">Compteurs et charge prévue : fiche 14.</p>
-</section>
+  </div>
+  <?php endif; ?>
+</a>
+<div data-en-direct="30">
+<?= rendre('manager/accueil_blocs', ['compteurs' => $compteurs, 'travaux' => $travaux, 'alertes' => $alertes]) ?>
+</div>
