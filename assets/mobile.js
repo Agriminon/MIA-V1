@@ -234,8 +234,18 @@
       quantites: {}, options: {}, parcelles: [], produits: [], photos: []
     };
   }
-  var FORMULAIRES = ['travail', 'prestation', 'entretien', 'plein'];
-  var NOMS = { travail: 'ce travail', prestation: 'cette prestation', entretien: 'cet entretien', plein: 'ce plein' };
+  /* ================= Devis (fiche 12) : seulement pour les chauffeurs autorisés ================= */
+  function nouveauDevis() {
+    var maintenant = new Date();
+    return {
+      uuid: uuid(), type: 'devis', cree_le: new Date().toISOString(), etat: 'en_cours',
+      date: dateIso(maintenant), debut: heureArrondie(maintenant), fin: '', arrets: { pause: 0 },
+      client_id: null, client_uuid: null, texte: '', prix: '', remarque: '',
+      quantites: {}, options: {}, parcelles: [], produits: [], photos: []
+    };
+  }
+  var FORMULAIRES = ['travail', 'prestation', 'entretien', 'plein', 'devis'];
+  var NOMS = { travail: 'ce travail', prestation: 'cette prestation', entretien: 'cet entretien', plein: 'ce plein', devis: 'ce devis' };
 
   function hectares(e) { return arrondi2(e.parcelles.reduce(function (s, p) { return s + (Number(p.surface_ha) || 0); }, 0)); }
   function dureeMin(e) {
@@ -272,6 +282,11 @@
       if (!typeEntretien(e.type_id)) m.push('type');
       if (!e.debut) m.push('début');
       if (!e.fin) m.push('fin'); else if (finAvantDebut(e)) m.push('la fin est avant le début');
+      return m;
+    }
+    if (e.type === 'devis') {
+      if (!e.client_id && !e.client_uuid) m.push('client');
+      if (!String(e.texte || '').trim()) m.push('travail');
       return m;
     }
     if (e.type === 'plein') {
@@ -329,6 +344,9 @@
       return { type: 'entretien', uuid: e.uuid, materiel_type: mt ? mt.sorte : null, materiel_id: mt ? mt.id : null, type_id: e.type_id,
         date_debut: debut, date_fin: e.fin ? dFin + ' ' + e.fin : null, compteur: lireNombre(e.compteur), remarque: e.remarque,
         produits: e.produits.map(function (p) { return { produit_id: p.produit_id, quantite: p.total }; }) };
+    }
+    if (e.type === 'devis') {
+      return { type: 'devis', uuid: e.uuid, client_id: e.client_id, client_uuid: e.client_uuid, texte: e.texte, prix_global: lireNombre(e.prix), remarque: e.remarque };
     }
     if (e.type === 'plein') {
       return { type: 'plein', uuid: e.uuid, date: e.date, tracteur_id: e.tracteur_id, citerne_id: e.citerne_id,
@@ -416,6 +434,7 @@
   }
   function resume(e) {
     if (e.type === 'entretien') { var me = materielDe(e.materiel); var te = typeEntretien(e.type_id); return { client: 'Entretien ' + (me ? me.nom : ''), outil: te ? te.nom : '', date: e.date, debut: e.debut, fin: e.fin }; }
+    if (e.type === 'devis') { var cd = clientDe(e); return { client: 'Devis ' + (cd ? cd.nom : ''), outil: String(e.texte || '').slice(0, 40), date: e.date, debut: e.debut, fin: '' }; }
     if (e.type === 'plein') { var tp = tracteur(e.tracteur_id); return { client: 'Plein ' + (tp ? tp.nom : ''), outil: e.litres ? e.litres + ' L' : '', date: e.date, debut: e.debut, fin: '' }; }
     if (e.type === 'prestation') { var d = dureeMin(e); return { client: 'Prestation', outil: d != null ? dureeTexte(d) : '', date: e.date, debut: e.debut, fin: e.fin }; }
     var c = clientDe(e); var o = outil(e.outil_id);
@@ -504,7 +523,7 @@
   };
   function voletNouveau() {
     var choix = [['travail', 'Travail', true], ['entretien', 'Entretien', !!(L && L.entretiens_types)], ['prestation', 'Prestation', true], ['plein', 'Plein carburant', !!(L && L.citernes && L.citernes.length)]];
-    if (PEUT_DEVIS) choix.push(['devis', 'Devis', false]);
+    if (PEUT_DEVIS) choix.push(['devis', 'Devis', true]);
     return '<div class="m-voile" data-a="fermer_volet"></div><div class="m-volet" role="dialog" aria-label="Nouveau">' +
       choix.map(function (c) { return '<button class="gros-bouton' + (c[0] === 'travail' ? ' gros-bouton-jaune' : '') + '"' + (c[2] ? ' data-a="nouveau_' + c[0] + '"' : ' disabled') + '>' + esc(c[1]) + (c[2] ? '' : ' <span class="m-bientot">bientôt</span>') + '</button>'; }).join('') +
       '<button class="lien-bouton m-annuler" data-a="fermer_volet">Annuler</button></div>';
@@ -599,6 +618,19 @@
     h += ligne('produits', 'Produits', t.produits.length ? t.produits.map(function (p) { return esc(p.nom) + (p.total != null ? ' ' + nbLibre(p.total) : ''); }).join(', ') : '', false);
     h += ligne('remarque', 'Remarque', t.remarque ? esc(t.remarque.length > 60 ? t.remarque.slice(0, 60) + '…' : t.remarque) : '', false);
     h += '</div><div class="m-bas"><button class="m-bouton m-bouton-jaune" data-a="valider">Valider</button></div>';
+    return h;
+  };
+  vues.devis = function () {
+    var c = clientDe(t);
+    var h = entete('Devis', badge(t)) + bandeauMessage();
+    if (t.erreur) h += '<p class="m-message m-message-erreur">' + esc(t.erreur) + '</p>';
+    h += '<p class="m-doux">Le bureau relit et complète le devis avant de l\'envoyer au client.</p>';
+    h += '<div class="m-lignes">' + ligne('client', 'Client', c ? esc(c.nom) + (c.nouveau ? ' <span class="m-nouveau">nouveau</span>' : '') : '', !c) + '</div>';
+    h += '<label class="m-etiquette">Travail demandé' + (!String(t.texte || '').trim() ? ' <span class="m-rouge">à remplir</span>' : '') +
+      '<textarea class="m-input m-texte m-texte-court" data-champ="texte" maxlength="5000" placeholder="Déchaumage de 12 ha en septembre, deux passages… (le micro du clavier peut dicter)">' + esc(t.texte) + '</textarea></label>';
+    h += '<label class="m-etiquette">Prix convenu (€ HTVA) <span class="m-doux">facultatif</span><input class="m-input" inputmode="decimal" value="' + esc(t.prix) + '" data-champ="prix"></label>';
+    h += '<div class="m-lignes" style="margin-top:12px">' + ligne('remarque', 'Remarque', t.remarque ? esc(t.remarque.length > 60 ? t.remarque.slice(0, 60) + '…' : t.remarque) : '', false) + '</div>';
+    h += '<div class="m-bas"><button class="m-bouton m-bouton-jaune" data-a="valider">Valider</button></div>';
     return h;
   };
   vues.materiel = function () {
@@ -828,9 +860,10 @@
         '<button class="m-carte-corps" data-a="ouvrir_element" data-id="' + esc(e.uuid) + '"' + (attente ? ' disabled' : '') + '>' +
         (presta ? '<span class="m-carte-type">Prestation</span><strong>Ma journée</strong><span>' + (dp != null && !finAvantDebut(e) ? esc(dureeTexte(dp)) : '') + '</span>'
           : e.type === 'entretien' ? '<span class="m-carte-type">Entretien</span><strong>' + esc(rs.client.replace(/^Entretien /, '') || 'Matériel ?') + '</strong><span>' + esc(rs.outil || 'Type ?') + '</span>'
+          : e.type === 'devis' ? '<span class="m-carte-type">Devis</span><strong>' + esc(rs.client.replace(/^Devis /, '') || 'Client ?') + '</strong><span>' + esc(rs.outil) + '</span>'
           : e.type === 'plein' ? '<span class="m-carte-type">Plein</span><strong>' + esc(rs.client.replace(/^Plein /, '') || 'Tracteur ?') + '</strong><span>' + esc(rs.outil) + '</span>'
           : '<span class="m-carte-type">Travail</span><strong>' + esc(c ? c.nom : 'Client ?') + '</strong><span>' + esc(o ? o.nom : 'Outil ?') + '</span>') +
-        '<span class="m-sous">' + esc(jourTexte(e.date)) + (e.type === 'plein' ? '' : ' · ' + esc(e.debut || '?') + ' → ' + esc(e.fin || '?')) + '</span>' +
+        '<span class="m-sous">' + esc(jourTexte(e.date)) + (e.type === 'plein' || e.type === 'devis' ? '' : ' · ' + esc(e.debut || '?') + ' → ' + esc(e.fin || '?')) + '</span>' +
         (attente ? '<span class="m-attente">⏱ partira au retour du réseau</span>' : m.length ? '<span class="m-manque">Manque : ' + esc(m.join(', ')) + '</span>' : '<span class="m-pret">Prêt</span>') +
         (e.erreur ? '<span class="m-manque">' + esc(e.erreur) + '</span>' : '') + '</button>' +
         '<div class="m-carte-actions">' +
@@ -898,6 +931,9 @@
       case 'nouveau_prestation':
         if (!L) { window.alert('Les listes ne sont pas encore sur le téléphone. Connectez-vous une fois au réseau.'); return; }
         ecran().volet = false; t = nouvellePrestation(); tAvant = JSON.stringify(t); ouvrir('prestation', { existant: false }); break;
+      case 'nouveau_devis':
+        if (!L) { window.alert('Les listes ne sont pas encore sur le téléphone. Connectez-vous une fois au réseau.'); return; }
+        ecran().volet = false; t = nouveauDevis(); tAvant = JSON.stringify(t); ouvrir('devis', { existant: false }); break;
       case 'nouveau_entretien': case 'nouveau_plein':
         if (!L) { window.alert('Les listes ne sont pas encore sur le téléphone. Connectez-vous une fois au réseau.'); return; }
         ecran().volet = false; t = a === 'nouveau_entretien' ? nouvelEntretien() : nouveauPlein(); tAvant = JSON.stringify(t);
@@ -1035,6 +1071,11 @@
     var el = ev.target; var ch = el.getAttribute('data-champ');
     if (ch === 'recherche') { ecran().q = el.value; afficher(); return; }
     if (ch === 'compteur_debut' || ch === 'compteur_fin' || ch === 'compteur') { t[ch] = el.value; return; }
+    if (ch === 'texte' || ch === 'prix') {
+      t[ch] = ch === 'texte' ? el.value.slice(0, 5000) : el.value;
+      var bdg = racine.querySelector('.m-entete .m-etat'); if (bdg) bdg.outerHTML = badge(t);
+      return;
+    }
     if (ch === 'litres') {
       t.litres = el.value;
       var bd = racine.querySelector('.m-entete .m-etat'); if (bd) bd.outerHTML = badge(t);   // le badge suit sans redessiner (le clavier reste ouvert)

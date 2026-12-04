@@ -52,7 +52,9 @@ return [
     'produit-modifier' => 'manager/produit_modifier.php',
     'produits-categories' => 'manager/produits_categories.php',
     'produits-mobile' => 'manager/produits_mobile.php',
-    'proforma'    => 'manager/bientot.php',
+    'proforma'    => 'manager/devis_liste.php',
+    'devis'       => 'manager/devis.php',
+    'devis-apercu' => 'manager/devis_apercu.php',
     'documents'   => 'manager/bientot.php',
     'parametres'  => 'manager/parametres.php',
 

@@ -55,7 +55,7 @@ Elles viennent des fiches de fonctions :
 | 9 | Prix et lignes à facturer | ✅ |
 | 10 | Relevé d'heures | ✅ |
 | 11 | Entretiens et pleins | ✅ |
-| 12 | Devis du chauffeur | à faire |
+| 12 | Devis du chauffeur | ✅ |
 | 13 | Dictée et Discuter avec Mia | à faire |
 | 14 | Accueil du Manager | à faire |
 | 15 | Planning manuel | à faire |

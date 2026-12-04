@@ -89,6 +89,12 @@ function listes_mobile(array $u): array
         usort($envoyes, fn($a, $b) => strcmp((string)$b['envoye_le'], (string)$a['envoye_le']));
         $entretiens = listes_mobile_entretiens($personneId);
     }
+    // Fiche 12 : devis préparés par ce chauffeur.
+    if (table_existe('devis') && !empty($u['peut_devis'])) {
+        require_once MIA_RACINE . '/app/lib/devis.php';
+        $envoyes = array_merge($envoyes, devis_envoyes($personneId));
+        usort($envoyes, fn($a, $b) => strcmp((string)$b['envoye_le'], (string)$a['envoye_le']));
+    }
 
     return [
         'genere_le' => date('c'),

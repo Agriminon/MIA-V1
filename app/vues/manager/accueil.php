@@ -12,6 +12,11 @@
     <button class="bouton bouton-jaune bouton-contour" disabled title="Arrive avec la fiche 13">Demander à Mia</button>
   </div>
 </header>
+<?php if (!empty($devisRecus)): ?>
+<section class="compteurs">
+  <a class="compteur" href="<?= e(url('proforma', ['statut' => 'recu'])) ?>"><p>Devis reçus des chauffeurs</p><strong><?= (int)$devisRecus ?></strong></a>
+</section>
+<?php endif; ?>
 <?php if (!empty($aSurveiller)): ?>
 <section class="carte">
   <h2>À surveiller</h2>

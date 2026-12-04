@@ -1,5 +1,5 @@
 <?php
-// Fiches 7, 10 et 11 : reçoit un élément envoyé par le téléphone (travail, prestation, entretien ou plein). Un numéro unique déjà reçu est ignoré.
+// Fiches 7, 10, 11 et 12 : reçoit un élément envoyé par le téléphone (travail, prestation, entretien, plein ou devis). Un numéro unique déjà reçu est ignoré.
 require_once MIA_RACINE . '/app/lib/travaux.php';
 if (!est_post()) json(['erreur' => 'methode'], 405);
 $u = api_utilisateur();
@@ -12,6 +12,9 @@ if ($type === 'prestation') {   // fiche 10 : relevé d'heures
 } elseif ($type === 'entretien' || $type === 'plein') {   // fiche 11
     require_once MIA_RACINE . '/app/lib/entretiens.php';
     $r = $type === 'entretien' ? recevoir_entretien($e, $u) : recevoir_plein($e, $u);
+} elseif ($type === 'devis') {   // fiche 12
+    require_once MIA_RACINE . '/app/lib/devis.php';
+    $r = recevoir_devis($e, $u);
 } elseif ($type === 'travail') {
     $r = recevoir_travail($e, $u);
 } else {

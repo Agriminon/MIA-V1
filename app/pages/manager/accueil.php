@@ -7,4 +7,10 @@ if (table_existe('plans_entretien') && peut('entretiens')) {
     require_once MIA_RACINE . '/app/lib/entretiens.php';
     $aSurveiller = entretiens_a_faire();
 }
-page('manager/accueil', ['titre' => 'Accueil', 'menu_actif' => 'accueil', 'aSurveiller' => $aSurveiller]);
+// Fiche 12 : devis reçus des chauffeurs.
+$devisRecus = 0;
+if (table_existe('devis') && peut('devis')) {
+    require_once MIA_RACINE . '/app/lib/devis.php';
+    $devisRecus = nb_devis_recus();
+}
+page('manager/accueil', ['titre' => 'Accueil', 'menu_actif' => 'accueil', 'aSurveiller' => $aSurveiller, 'devisRecus' => $devisRecus]);

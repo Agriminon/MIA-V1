@@ -47,6 +47,12 @@ function menu_manager(): array
     } catch (Throwable) {
         // les tables entretiens et pleins arrivent avec la fiche 11
     }
+    $devis = 0;
+    try {
+        $devis = (int)valeur("SELECT COUNT(*) FROM devis WHERE statut = 'recu' AND archive_le IS NULL");
+    } catch (Throwable) {
+        // la table devis arrive avec la fiche 12
+    }
     return [
         ['cle' => 'accueil',    'titre' => 'Accueil',                 'page' => 'accueil'],
         ['cle' => 'travaux',    'titre' => 'Travaux',                 'page' => 'travaux', 'badge' => $aValider],
@@ -55,7 +61,7 @@ function menu_manager(): array
         ['cle' => 'materiel',   'titre' => 'Matériel',                'page' => 'materiel', 'badge' => $materiel],
         ['cle' => 'personnel',  'titre' => 'Personnel et heures',     'page' => 'personnel', 'badge' => $releves],
         ['cle' => 'stocks',     'titre' => 'Stocks',                  'page' => 'stocks'],
-        ['cle' => 'proforma',   'titre' => 'Pro forma et devis',      'page' => 'proforma'],
+        ['cle' => 'proforma',   'titre' => 'Pro forma et devis',      'page' => 'proforma', 'badge' => $devis],
         ['cle' => 'documents',  'titre' => 'Documents',               'page' => 'documents'],
         ['cle' => 'precision',  'titre' => 'Agriculture de précision', 'page' => null, 'bientot' => true],
     ];

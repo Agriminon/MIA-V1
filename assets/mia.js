@@ -214,3 +214,20 @@ document.addEventListener('change', function (ev) {
   }
   [debut, fin, pause].forEach(function (el) { if (el) el.addEventListener('input', maj); });
 })();
+
+// Fiche 12 : total de chaque ligne du devis pendant la frappe.
+(function () {
+  'use strict';
+  var t = document.querySelector('[data-lignes-devis]');
+  if (!t) return;
+  function nombre(v) { v = String(v || '').replace(/\s/g, '').replace(',', '.'); return v === '' || isNaN(v) ? null : parseFloat(v); }
+  t.addEventListener('input', function (ev) {
+    var tr = ev.target.closest('tr'); if (!tr) return;
+    var q = tr.querySelector('[data-q]'), pu = tr.querySelector('[data-pu]'), out = tr.querySelector('[data-total]');
+    if (!q || !pu || !out) return;
+    var a = nombre(q.value), b = nombre(pu.value);
+    if (b === null) { out.textContent = ''; return; }
+    var tot = Math.round((a === null ? 1 : a) * b * 100) / 100;
+    out.textContent = tot.toLocaleString('fr-BE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
+  });
+})();
