@@ -66,6 +66,7 @@ function mettre_a_jour(string $table, int $id, array $donnees): void
 function transaction(callable $fn): mixed
 {
     $pdo = db();
+    if ($pdo->inTransaction()) return $fn();   // déjà dans une transaction : elle englobe tout
     $pdo->beginTransaction();
     try {
         $r = $fn();

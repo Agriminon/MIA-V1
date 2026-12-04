@@ -76,3 +76,19 @@
     document.addEventListener('click', function (ev) { if (!boite.contains(ev.target)) fermer(); });
   });
 })();
+
+// Total des hectares cochés (assolements, et plus tard le mobile).
+(function () {
+  'use strict';
+  document.querySelectorAll('[data-total-ha]').forEach(function (boite) {
+    var form = boite.closest('form') || document;
+    var sortie = form.querySelector('[data-total-coche]');
+    function maj() {
+      var n = 0, ha = 0;
+      boite.querySelectorAll('input[type=checkbox][data-ha]:checked').forEach(function (c) { n++; ha += parseFloat(c.getAttribute('data-ha')) || 0; });
+      if (sortie) sortie.textContent = n ? n + (n > 1 ? ' parcelles · ' : ' parcelle · ') + ha.toLocaleString('fr-BE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ha' : '';
+    }
+    boite.addEventListener('change', maj);
+    maj();
+  });
+})();

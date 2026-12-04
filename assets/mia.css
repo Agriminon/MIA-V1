@@ -133,6 +133,7 @@ body.simple { background: var(--anthracite); color: var(--clair); }
 .boite-connexion .logo { font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 40px; line-height: 1; margin: 0; }
 .boite-connexion .champ label, .boite-connexion .aide { color: var(--clair); }
 .boite-connexion .message-erreur { background: #fff; padding: 10px 12px; border-radius: 10px; }
+.boite-connexion .message-ok { margin: 0; background: #fff; color: #2E7D32; font-weight: 600; font-size: 14px; padding: 10px 12px; border-radius: 10px; }
 .boite-connexion h1 { font-size: 24px; }
 
 /* MIA Mobile : fond anthracite, gros boutons pour les gants */
@@ -168,3 +169,9 @@ body.mobile .flash { margin: 12px 16px 0; color: var(--texte); }
 .choix-liste li:hover, .choix-liste li:focus { background: var(--fond); outline: none; }
 .note { border-top: 1px solid var(--bord); padding: 10px 0; }
 .note p { margin: 0 0 6px; }
+.pastille { display: inline-block; width: 12px; height: 12px; border-radius: 6px; vertical-align: -1px; border: 1px solid rgba(0,0,0,.15); }
+.liste-cases { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; }
+.case-parcelle { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--bord-fort); border-radius: 10px; cursor: pointer; min-height: 44px; }
+.case-parcelle input { width: 22px; height: 22px; margin-top: 2px; flex-shrink: 0; }
+.case-parcelle:has(input:checked) { border-color: var(--texte); background: #FFFBD1; }
+tfoot td { border-top: 2px solid var(--texte); padding: 10px 8px; }
