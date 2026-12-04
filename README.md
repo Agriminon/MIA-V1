@@ -56,7 +56,7 @@ Elles viennent des fiches de fonctions :
 | 10 | Relevé d'heures | ✅ |
 | 11 | Entretiens et pleins | ✅ |
 | 12 | Devis du chauffeur | ✅ |
-| 13 | Dictée et Discuter avec Mia | à faire |
+| 13 | Dictée et Discuter avec Mia | ✅ |
 | 14 | Accueil du Manager | à faire |
 | 15 | Planning manuel | à faire |
 | 16 | Stocks | à faire |
@@ -68,3 +68,4 @@ Elles viennent des fiches de fonctions :
 ## Tests automatiques
 
 - `php tests/prix_test.php` : calcul des prix et des lignes à facturer (fiche 9). Les données de test sont fictives et effacées à la fin.
+- `php tests/dictee_test.php` : nombres dits à voix haute et compréhension par mots-clés (fiche 13), sans appel à l'IA.

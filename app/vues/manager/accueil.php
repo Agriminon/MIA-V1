@@ -9,7 +9,7 @@
       <label class="cache" for="recherche-globale">Rechercher</label>
       <input id="recherche-globale" name="q" class="recherche" placeholder="Rechercher un client, une parcelle, un bon…" disabled title="Arrive avec la fiche 14">
     </form>
-    <button class="bouton bouton-jaune bouton-contour" disabled title="Arrive avec la fiche 13">Demander à Mia</button>
+    <?php if (table_existe('conversations')): ?><a class="bouton bouton-jaune bouton-contour" href="<?= e(url('mia')) ?>">Demander à Mia</a><?php else: ?><button class="bouton bouton-jaune bouton-contour" disabled>Demander à Mia</button><?php endif; ?>
   </div>
 </header>
 <?php if (!empty($devisRecus)): ?>

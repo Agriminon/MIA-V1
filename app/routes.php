@@ -57,6 +57,9 @@ return [
     'devis-apercu' => 'manager/devis_apercu.php',
     'documents'   => 'manager/bientot.php',
     'parametres'  => 'manager/parametres.php',
+    'parametres-ia' => 'manager/parametres_ia.php',
+    'mia'         => 'manager/mia.php',
+    'dictee-son'  => 'manager/dictee_son.php',
 
     // MIA Mobile
     'mobile'      => 'mobile/accueil.php',
@@ -67,4 +70,7 @@ return [
     'api-photos'    => 'api/photos.php',
     'api-clients'   => 'api/clients.php',
     'api-parcelles' => 'api/parcelles.php',
+    'api-comprendre' => 'api/comprendre.php',      // fiche 13
+    'api-dictee-audio' => 'api/dictee_audio.php',
+    'api-discuter'  => 'api/discuter.php',
 ];

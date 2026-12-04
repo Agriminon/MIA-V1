@@ -245,8 +245,29 @@ $haCoches = array_sum(array_map(fn($p) => (float)$p['surface_ha'], $parcellesCoc
 
 <?php if ($t): ?>
 <div class="infos">
-  <section class="carte"><h2>Dicté par le chauffeur</h2><p class="vide">Rien de dicté. La dictée arrive avec la fiche 13.</p></section>
-  <section class="carte"><h2>Remarques de l'IA</h2><p class="vide">Arrive avec la fiche 13.</p></section>
+  <section class="carte"><h2>Dicté par le chauffeur</h2>
+    <?php if (empty($dictees)): ?><p class="vide">Rien de dicté.</p><?php else: ?>
+    <ul class="dictees">
+      <?php foreach ($dictees as $d): ?>
+        <li><span class="doux"><?= e(substr((string)($d['dite_le'] ?: $d['cree_le']), 11, 5)) ?></span>
+          <?= $d['texte'] !== null ? '« ' . e($d['texte']) . ' »' : '<em>Son enregistré sans réseau</em>' ?>
+          <?= $d['source'] === 'mots_cles' ? ' <span class="doux">(compris par mots-clés)</span>' : '' ?>
+          <?php if ($d['audio_chemin']): ?><audio controls preload="none" src="<?= e(url('dictee-son', ['id' => $d['id']])) ?>"></audio><?php endif; ?>
+        </li>
+      <?php endforeach; ?>
+    </ul>
+    <?php endif; ?>
+  </section>
+  <section class="carte"><h2>Remarques de l'IA</h2>
+    <?php if (empty($remarques)): ?><p class="vide">Rien d'anormal.</p><?php else: ?>
+    <ul class="remarques-ia">
+      <?php foreach ($remarques as $r): ?>
+        <li><span><?= e($r['texte']) ?></span><?php if ($modifiable): ?><form method="post"><?= champ_csrf() ?><input type="hidden" name="remarque_id" value="<?= (int)$r['id'] ?>"><button class="bouton bouton-petit" name="action" value="ignorer_remarque">Ignorer</button></form><?php endif; ?></li>
+      <?php endforeach; ?>
+    </ul>
+    <p class="aide">Ces remarques n'empêchent jamais de valider.</p>
+    <?php endif; ?>
+  </section>
 </div>
 <section class="carte"><h2>Historique</h2>
   <?php if (!$historique): ?><p class="vide">Rien pour l'instant.</p><?php else: ?>

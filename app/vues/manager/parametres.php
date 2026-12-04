@@ -8,4 +8,5 @@
   <?php if (table_existe('citernes')): ?><a class="compteur" href="<?= e(url('parametres-entretiens')) ?>"><p>Matériel</p><strong style="font-size:24px">Entretiens et citernes</strong></a><?php endif; ?>
   <?php if (est_gerant()): ?><a class="compteur" href="<?= e(url('utilisateurs')) ?>"><p>Accès</p><strong style="font-size:24px">Utilisateurs et droits</strong></a><?php endif; ?>
   <a class="compteur" href="<?= e(url('droits-mia')) ?>"><p>Mobile</p><strong style="font-size:24px">Droits de Mia</strong></a>
+  <?php if (table_existe('ia_appels')): ?><a class="compteur" href="<?= e(url('parametres-ia')) ?>"><p>Mia</p><strong style="font-size:24px">Consignes et coût de l'IA</strong></a><?php endif; ?>
 </section>

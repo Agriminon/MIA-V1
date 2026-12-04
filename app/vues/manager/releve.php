@@ -65,6 +65,7 @@ $h = fn($k) => $r && $r[$k] ? date('H:i', strtotime($r[$k])) : '';
   </fieldset>
 </form>
 <?php if ($r): ?>
+<?= $r ? rendre('partiels/dictees', ['type' => 'prestation', 'uuid' => $r['uuid'] ?? null]) : '' ?>
 <section class="carte"><h2>Historique</h2>
   <?php if (!$historique): ?><p class="vide">Rien pour l'instant.</p><?php else: ?>
   <ul class="liste-historique"><?php foreach ($historique as $x): ?><li><?= e(str_replace('le travail', 'le relevé', phrase_historique($x))) ?></li><?php endforeach; ?></ul><?php endif; ?>

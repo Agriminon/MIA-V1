@@ -49,6 +49,7 @@
   </fieldset>
 </form>
 <?php if ($p): ?>
+<?= $p ? rendre('partiels/dictees', ['type' => 'plein', 'uuid' => $p['uuid'] ?? null]) : '' ?>
 <section class="carte"><h2>Historique</h2>
   <?php if (!$historique): ?><p class="vide">Rien pour l'instant.</p><?php else: ?>
   <ul class="liste-historique"><?php foreach ($historique as $hh): ?><li><?= e(str_replace('le travail', 'le plein', phrase_historique($hh))) ?></li><?php endforeach; ?></ul><?php endif; ?>
