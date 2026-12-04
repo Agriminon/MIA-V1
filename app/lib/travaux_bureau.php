@@ -451,7 +451,7 @@ function choix_produits(): array
 function sous_menu_travaux(string $actif, int $nb): string
 {
     $html = '<nav class="filtres" aria-label="Travaux">';
-    $html .= '<span class="filtre filtre-inactif" title="Arrive avec le planning (fiche 15)">Planifiés</span>';
+    if (peut('travaux_planifies')) $html .= '<a class="filtre' . ($actif === 'planifies' ? ' actif' : '') . '" href="' . e(url('planifies')) . '">Planifiés</a>';
     foreach (['a_valider' => 'À valider', 'realises' => 'Réalisés', 'archives' => 'Archivés'] as $k => $t) {
         $html .= '<a class="filtre' . ($actif === $k ? ' actif' : '') . '" href="' . e(url('travaux', ['onglet' => $k])) . '">' . e($t)
                . ($k === 'a_valider' && $nb ? ' <span class="badge">' . $nb . '</span>' : '') . '</a>';

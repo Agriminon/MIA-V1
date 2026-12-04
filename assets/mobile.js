@@ -95,6 +95,7 @@
   var elements = [];        // travaux validés mais pas encore partis
   var nouveaux = [];        // clients et parcelles créés sur le téléphone, pas encore partis
   var envoyesLocaux = [];   // ce qui est parti de ce téléphone (pour « Envoyés ces 7 derniers jours »)
+  var vusPlanning = {};     // fiche 15 : version de chaque chantier déjà vue
   var pile = [];            // écrans ouverts
   var t = null;             // travail en cours de modification
   var tAvant = '';          // pour savoir s'il a changé
@@ -142,7 +143,7 @@
         if (!r.ok) throw new Error('http ' + r.status);
         return r.json();
       })
-      .then(function (l) { L = l; return ecrire('cle', l, 'listes'); })
+      .then(function (l) { L = l; retenirNouveauxChantiers(); return ecrire('cle', l, 'listes'); })
       .then(function () { majReseau(true); return true; })
       .catch(function () { majReseau(navigator.onLine); return false; });
   }
@@ -369,7 +370,7 @@
       pause_min: e.arrets.pause, panne_min: e.arrets.panne, attente_min: e.arrets.attente,
       deplacement_min: e.arrets.deplacement, entretien_min: e.arrets.entretien,
       compteur_debut: lireNombre(e.compteur_debut), compteur_fin: lireNombre(e.compteur_fin),
-      client_id: e.client_id, client_uuid: e.client_uuid, tracteur_id: e.tracteur_id, outil_id: e.outil_id,
+      client_id: e.client_id, client_uuid: e.client_uuid, tracteur_id: e.tracteur_id, outil_id: e.outil_id, planning_id: e.planning_id || null,
       quantites: o ? o.quantites.map(function (q) { var v = e.quantites[q.id]; return { quantite_id: q.id, valeur: v ? v.valeur : null }; }) : [],
       options: Object.keys(e.options).map(function (lid) {
         var l = o ? o.listes.filter(function (x) { return x.id === +lid; })[0] : null;
@@ -434,7 +435,7 @@
       return tous('photos').then(function (ph) {
         var reste = ph.filter(function (x) { return x.element === e.uuid; });
         if (reste.length) return;   // une photo n'est pas partie : on réessaiera
-        envoyesLocaux.unshift({ uuid: e.uuid, resume: resume(e), envoye_le: new Date().toISOString() });
+        envoyesLocaux.unshift({ uuid: e.uuid, resume: resume(e), envoye_le: new Date().toISOString(), planning_id: e.planning_id || null });
         envoyesLocaux = envoyesLocaux.filter(function (x) { return Date.now() - new Date(x.envoye_le).getTime() < 7 * 86400000; }).slice(0, 100);
         return ecrire('cle', envoyesLocaux, 'envoyes').then(function () { return effacer('elements', e.uuid); });
       });
@@ -791,8 +792,7 @@
       (verts ? ' <span class="m-pastille m-pastille-verte" aria-label="' + verts + ' prêts à envoyer">' + verts + '</span>' : '') +
       (attente ? ' <span class="m-pastille m-pastille-attente" aria-label="' + attente + ' en attente de réseau">' + attente + '</span>' : '') +
       '</button></nav>' +
-      chargeMobile() +
-      '<section class="m-reserve" aria-label="Planning"><p class="m-doux">Votre planning apparaîtra ici.</p></section>' +
+      chargeMobile() + carteProchain() +
       '<footer class="mobile-pied">' + (enLigne ? '' : '<p class="m-horsreseau">Hors réseau</p>') +
       (!L ? '<p class="m-doux">Listes pas encore chargées : connectez-vous une fois au réseau.</p>' : '') +
       '<button class="lien-bouton" data-a="deconnecter">Se déconnecter</button></footer>' +
@@ -805,6 +805,87 @@
     return '<section class="m-charge" aria-label="Charge du jour"><p>Charge du jour <strong>' + c.pct + ' %</strong> · ' + c.roulent + ' tracteur' + (c.roulent > 1 ? 's' : '') + ' sur ' + c.total + '</p>' +
       '<div class="charge-barre" style="background:linear-gradient(90deg,#6FCF73 0%,#6FCF73 ' + c.orange + '%,#FFB020 ' + c.orange + '%,#FFB020 ' + c.rouge + '%,#FF5A5F ' + c.rouge + '%,#FF5A5F 100%)"><span class="charge-curseur" style="left:' + pos + '%"></span></div></section>';
   }
+  /* ================= Planning (fiche 15) ================= */
+  // vusPlanning : la version (modifie_le) de chaque chantier que le chauffeur a déjà vue. Changée depuis : étiquette « modifié ».
+  function chantiers() { return (L && L.planning) || []; }
+  function chantier(id) { return chantiers().filter(function (c) { return c.id === id; })[0] || null; }
+  function chantierCommence(id) {
+    return elements.some(function (e) { return e.planning_id === id; }) || envoyesLocaux.some(function (x) { return x.planning_id === id; });
+  }
+  function retenirNouveauxChantiers() {
+    var change = false;
+    chantiers().forEach(function (c) { if (!(c.id in vusPlanning)) { vusPlanning[c.id] = c.modifie_le; change = true; } });
+    if (change) ecrire('cle', vusPlanning, 'planning_vus');
+  }
+  function modifie(c, vus) { return (vus || vusPlanning)[c.id] && (vus || vusPlanning)[c.id] !== c.modifie_le; }
+  function marquerVus(liste) {
+    liste.forEach(function (c) { vusPlanning[c.id] = c.modifie_le; });
+    return ecrire('cle', vusPlanning, 'planning_vus');
+  }
+  function prochainChantier() {
+    var auj = dateIso(new Date());
+    return chantiers().filter(function (c) { return c.mien && c.date >= auj && !chantierCommence(c.id); })[0] || null;
+  }
+  function nomsParcelles(c) {
+    return (c.parcelles || []).map(function (pid) { var p = L.parcelles.filter(function (x) { return x.id === pid; })[0]; return p ? p.nom : null; }).filter(Boolean);
+  }
+  function jourPlan(iso) {
+    var auj = dateIso(new Date()); var dem = dateIso(new Date(Date.now() + 86400000));
+    if (iso === auj) return "Aujourd'hui"; if (iso === dem) return 'Demain';
+    return ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'][new Date(iso + 'T12:00:00').getDay()] + ' ' + dateFr(iso);
+  }
+  function detailChantier(c, vus) {
+    var parc = nomsParcelles(c);
+    return '<p class="m-chantier-heure">' + esc(jourPlan(c.date)) + ' · ' + esc(c.debut) + '–' + esc(c.fin) + (modifie(c, vus) ? ' <span class="m-nouveau">modifié</span>' : '') + '</p>' +
+      '<p class="m-chantier-client">' + esc(c.client) + '</p>' +
+      '<p>' + esc(c.outil) + (c.tracteur ? ' · ' + esc(c.tracteur) : '') + '</p>' +
+      (parc.length ? '<p class="m-doux">' + esc(parc.join(', ')) + '</p>' : '') +
+      (c.consignes ? '<p class="m-consignes">' + esc(c.consignes) + '</p>' : '');
+  }
+  function carteProchain() {
+    if (!L) return '';
+    var c = prochainChantier();
+    var lien = '<button class="lien-bouton m-lien-planning" data-a="mon_planning">Mon planning' + (chantiers().some(function (x) { return modifie(x); }) ? ' <span class="m-nouveau">modifié</span>' : '') + '</button>';
+    if (!c) return '<section class="m-chantier m-chantier-vide" aria-label="Planning"><p class="m-doux">Pas de chantier prévu pour vous.</p>' + lien + '</section>';
+    return '<section class="m-chantier" aria-label="Prochain chantier"><h2 class="m-titre">Prochain chantier</h2>' + detailChantier(c) +
+      '<button class="gros-bouton gros-bouton-jaune m-commencer" data-a="commencer" data-id="' + c.id + '">Commencer</button>' + lien + '</section>';
+  }
+  vues.planning = function () {
+    var vus = ecran().vus || vusPlanning;
+    var liste = chantiers(); var h = entete('Mon planning');
+    if (!liste.length) return h + '<p class="m-doux">Aucun chantier sur les 7 prochains jours.</p>';
+    var jour = '';
+    liste.forEach(function (c) {
+      if (c.date !== jour) { jour = c.date; h += '<h2 class="m-titre">' + esc(jourPlan(c.date)) + '</h2>'; }
+      var fait = chantierCommence(c.id);
+      h += '<div class="m-chantier' + (c.mien ? '' : ' m-chantier-autre') + '">' + (c.mien ? '' : '<p class="m-sous">' + esc(c.ouvrier) + '</p>') + detailChantier(c, vus) +
+        (c.mien && !fait ? '<button class="m-bouton m-bouton-jaune" data-a="commencer" data-id="' + c.id + '">Commencer</button>' : '') +
+        (fait ? '<p class="m-doux">Commencé sur ce téléphone.</p>' : '') + '</div>';
+    });
+    return h;
+  };
+  // « Commencer » : le formulaire Travail arrive déjà rempli (client, outil, tracteur, options, parcelles, début maintenant).
+  function commencer(id) {
+    var c = chantier(id);
+    if (!c) return;
+    var e = nouveauTravail();
+    e.planning_id = c.id;
+    if (L.clients.some(function (x) { return x.id === c.client_id; })) e.client_id = c.client_id;
+    if (c.tracteur_id && tracteur(c.tracteur_id)) e.tracteur_id = c.tracteur_id;
+    if (outil(c.outil_id)) {
+      e.outil_id = c.outil_id; e.options = {};
+      optionsParDefaut(e);
+      Object.keys(c.options || {}).forEach(function (lid) { e.options[lid] = c.options[lid]; });
+    }
+    e.parcelles = (c.parcelles || []).map(function (pid) { return L.parcelles.filter(function (p) { return p.id === pid; })[0]; }).filter(Boolean)
+      .map(function (p) { return { id: p.id, uuid: null, nom: p.nom, surface_ha: p.surface_ha, culture: p.culture }; });
+    recalculer(e);
+    marquerVus([c]);
+    t = e; tAvant = JSON.stringify(t); ouvrir('travail', { existant: false });
+  }
+  // Règle 3 : sans « Commencer », le client et l'outil du chantier du jour sont mis en tête.
+  function chantiersDuJour() { var auj = dateIso(new Date()); return chantiers().filter(function (c) { return c.mien && c.date === auj; }); }
+
   function voletNouveau() {
     var choix = [['travail', 'Travail', true], ['entretien', 'Entretien', !!(L && L.entretiens_types)], ['prestation', 'Prestation', true], ['plein', 'Plein carburant', !!(L && L.citernes && L.citernes.length)]];
     if (PEUT_DEVIS) choix.push(['devis', 'Devis', true]);
@@ -819,6 +900,8 @@
     var d = dureeMin(t); var ha = hectares(t);
     var h = entete('Travail', badge(t)) + bandeauMessage();
     if (t.erreur) h += '<p class="m-message m-message-erreur">' + esc(t.erreur) + '</p>';
+    var ch = t.planning_id ? chantier(t.planning_id) : null;
+    if (ch && ch.consignes) h += '<p class="m-consignes">Consignes : ' + esc(ch.consignes) + '</p>';
     var heures = esc(jourTexte(t.date)) + ' · ' + esc(t.debut || '?') + ' → ' + (t.fin ? esc(t.fin) + (t.fin_lendemain ? ' (lendemain)' : '') : '<span class="m-rouge">fin ?</span>') + (d != null && !finAvantDebut(t) ? ' · ' + dureeTexte(d) : '');
     if (finAvantDebut(t)) heures += '<br><span class="m-rouge">La fin est avant le début</span>';
     h += '<div class="m-lignes">';
@@ -993,6 +1076,9 @@
         (c.localite ? '<span class="m-sous">' + esc(c.localite) + '</span>' : '') + (c.nouveau ? ' <span class="m-nouveau">nouveau</span>' : '') + '</button>';
     };
     if (!nq) {
+      var prevus = chantiersDuJour().map(function (c) { return liste.filter(function (x) { return x.id === c.client_id; })[0]; }).filter(Boolean)
+        .filter(function (c, i, a) { return a.indexOf(c) === i; });
+      if (prevus.length) h += '<h2 class="m-titre">Prévu aujourd\'hui</h2><div class="m-liste">' + prevus.map(bouton).join('') + '</div>';
       var rec = (L.clients_recents || []).map(function (id) { return liste.filter(function (c) { return c.id === id; })[0]; }).filter(Boolean);
       if (rec.length) h += '<h2 class="m-titre">Récents</h2><div class="m-liste">' + rec.map(bouton).join('') + '</div>';
       h += '<h2 class="m-titre">Tous</h2>';
@@ -1025,9 +1111,11 @@
     var tr = tracteur(t.tracteur_id);
     var liste = L.outils.slice();
     if (tr && tr.outil_habituel_id) liste.sort(function (a, b) { return (b.id === tr.outil_habituel_id) - (a.id === tr.outil_habituel_id); });
+    var prevus = chantiersDuJour().filter(function (c) { return !t.client_id || c.client_id === t.client_id; }).map(function (c) { return c.outil_id; });
+    if (prevus.length) liste.sort(function (a, b) { return (prevus.indexOf(b.id) >= 0) - (prevus.indexOf(a.id) >= 0); });
     liste.filter(function (o) { return !q || (o.nom + ' ' + o.type_travail).toLowerCase().indexOf(q) >= 0; }).forEach(function (o) {
       h += '<button class="m-choix' + (t.outil_id === o.id ? ' m-actif' : '') + '" data-a="choisir_outil" data-id="' + o.id + '">' + esc(o.nom) +
-        '<span class="m-sous">' + esc(o.type_travail) + (tr && tr.outil_habituel_id === o.id ? ' · habituel' : '') + '</span></button>';
+        '<span class="m-sous">' + esc(o.type_travail) + (prevus.indexOf(o.id) >= 0 ? ' · prévu aujourd\'hui' : tr && tr.outil_habituel_id === o.id ? ' · habituel' : '') + '</span></button>';
     });
     return h + '</div>';
   };
@@ -1237,6 +1325,10 @@
       case 'choisir_type_entretien': t.type_id = +id; produitsHabituels(t); afficher(); break;
       case 'choisir_citerne': t.citerne_id = +id; afficher(); break;
       case 'encours': ouvrir('encours'); break;
+      case 'mon_planning': { var avant = JSON.parse(JSON.stringify(vusPlanning)); marquerVus(chantiers()); ouvrir('planning', { vus: avant }); break; }
+      case 'commencer':
+        if (!L) return;
+        commencer(+id); break;
       case 'dicter': if (dictee) arreterDictee(); else demarrerDictee(); break;
       case 'discuter': ouvrir('discuter'); chargerConversation(); break;
       case 'micro_mia': if (dictee) arreterDictee(); else demarrerDicteeMia(); break;
@@ -1397,7 +1489,13 @@
   }
   window.addEventListener('online', function () { majReseau(true); chargerListes().then(toutEnvoyer); });
   window.addEventListener('offline', function () { majReseau(false); });
-  setInterval(function () { if (navigator.onLine) toutEnvoyer(); }, 60000);
+  setInterval(function () {
+    if (!navigator.onLine) return;
+    // Fiche 15 : le planning est repris toutes les minutes ; l'écran n'est redessiné que sur l'accueil ou « Mon planning ».
+    toutEnvoyer().then(function () { return envoiEnCours ? false : chargerListes(); }).then(function (ok) {
+      if (ok && ['accueil', 'planning'].indexOf(ecran().nom) >= 0 && !(ecran().volet)) afficher();
+    });
+  }, 60000);
 
   /* ================= Démarrage ================= */
   if ('serviceWorker' in navigator && racine.getAttribute('data-sw')) {
@@ -1408,8 +1506,8 @@
     }).catch(function () {});
   }
   ouvrirDb()
-    .then(function () { return Promise.all([lire('cle', 'listes'), lire('cle', 'nouveaux'), lire('cle', 'envoyes')]); })
-    .then(function (r) { L = r[0] || null; nouveaux = r[1] || []; envoyesLocaux = r[2] || []; return rechargerElements(); })
+    .then(function () { return Promise.all([lire('cle', 'listes'), lire('cle', 'nouveaux'), lire('cle', 'envoyes'), lire('cle', 'planning_vus')]); })
+    .then(function (r) { L = r[0] || null; nouveaux = r[1] || []; envoyesLocaux = r[2] || []; vusPlanning = r[3] || {}; return rechargerElements(); })
     .then(function () {
       pile = [{ nom: 'accueil' }]; history.replaceState({ n: 1 }, ''); afficher();
       return chargerListes().then(function () { afficher(); return toutEnvoyer(); });

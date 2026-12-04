@@ -21,21 +21,19 @@ function couleur_charge(?int $pct): string
     return $pct > $r ? 'rouge' : ($pct >= $o ? 'orange' : 'vert');
 }
 
-/** Le planning existe-t-il (au moins un travail planifié) ? Sinon l'accueil dit « Pas encore de planning ». */
+/** Le planning existe-t-il (au moins un chantier, fiche 15) ? Sinon l'accueil dit « Pas encore de planning ». */
 function planning_existe(): bool
 {
-    return (bool)valeur("SELECT COUNT(*) FROM travaux WHERE statut = 'planifie' AND archive_le IS NULL");
+    return table_existe('planning') && (bool)valeur('SELECT COUNT(*) FROM planning WHERE archive_le IS NULL');
 }
 
 /**
  * Charge d'un jour (cahier 4.7) = heures de travail planifiées ÷ heures disponibles des tracteurs qui rouleront.
- * Tracteurs qui rouleront : en service (pas à l'atelier), avec au moins un travail planifié ce jour-là.
+ * Tracteurs qui rouleront : en service (pas à l'atelier), avec au moins un chantier ce jour-là (fiche 15).
  */
 function charge_jour(string $date): array
 {
-    $l = lignes("SELECT t.tracteur_id, COALESCE(NULLIF(t.duree_min, 0), TIMESTAMPDIFF(MINUTE, t.date_debut, t.date_fin), 0) AS minutes
-                 FROM travaux t WHERE t.statut = 'planifie' AND t.archive_le IS NULL AND t.date_debut >= ? AND t.date_debut < ?",
-        [$date . ' 00:00:00', date('Y-m-d', strtotime($date . ' +1 day')) . ' 00:00:00']);
+    $l = table_existe('planning') ? lignes("SELECT tracteur_id, duree_prevue_min AS minutes FROM planning WHERE archive_le IS NULL AND date = ?", [$date]) : [];
     $minutes = 0; $tracteurs = [];
     foreach ($l as $x) {
         $minutes += max(0, (int)$x['minutes']);
@@ -58,7 +56,7 @@ function charge_jour(string $date): array
 /** Aujourd'hui puis les 5 jours ouvrables suivants. Null tant qu'il n'y a pas de planning. */
 function charges_semaine(): ?array
 {
-    if (!table_existe('travaux') || !planning_existe()) return null;
+    if (!planning_existe()) return null;
     $jours = [charge_jour(date('Y-m-d'))];
     $d = time();
     while (count($jours) < 6) {

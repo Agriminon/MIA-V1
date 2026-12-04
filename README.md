@@ -58,7 +58,7 @@ Elles viennent des fiches de fonctions :
 | 12 | Devis du chauffeur | ✅ |
 | 13 | Dictée et Discuter avec Mia | ✅ |
 | 14 | Accueil du Manager | ✅ |
-| 15 | Planning manuel | à faire |
+| 15 | Planning manuel | ✅ |
 | 16 | Stocks | à faire |
 | 17 | Pro forma et documents | à faire |
 | 18 | Accès client | à faire |

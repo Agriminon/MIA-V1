@@ -413,3 +413,38 @@ input.modifie, select.modifie { border-color: var(--texte) !important; }
 .recherche-resultats .vide { padding: 8px 14px; margin: 0; }
 .m-charge { background: #2B2C28; color: #F5F5F0; border-radius: 14px; padding: 12px 14px 6px; margin-bottom: 14px; }
 .m-charge p { margin: 0; font-size: 15px; }
+
+/* Fiche 15 : planning */
+.planning-boite { overflow-x: auto; margin: 14px 0 8px; background: #fff; border: 1px solid var(--bord); border-radius: 16px; }
+.planning { width: 100%; border-collapse: collapse; table-layout: fixed; min-width: 900px; }
+.planning-jour { min-width: 0; }
+.planning th, .planning td { border-bottom: 1px solid var(--bord); border-right: 1px solid var(--bord); vertical-align: top; text-align: left; }
+.planning thead th { padding: 10px 8px; font-size: 14px; background: #FAFAF6; }
+.planning thead th a { text-decoration: none; font-weight: 700; }
+.planning-coin { width: 160px; }
+.planning-charge { display: block; font-family: 'Barlow Condensed', sans-serif; font-size: 18px; font-weight: 700; min-height: 22px; }
+.planning-nom { padding: 10px; font-size: 15px; font-weight: 600; background: #FAFAF6; }
+.planning-nom .pastille { margin-right: 6px; }
+.planning-case { padding: 6px; height: 92px; cursor: pointer; }
+.planning-case:hover { background: #FFFDE0; }
+.planning-case.survol { background: #FFF6A8; }
+.planning-aujourdhui { background: #FFFCE8; }
+.chantier { display: block; margin-bottom: 6px; padding: 6px 8px; border: 1px solid var(--bord-fort); border-left: 5px solid #B9BAB3; border-radius: 8px; background: #fff; font-size: 13px; line-height: 1.3; text-decoration: none; cursor: grab; }
+.chantier strong { display: block; font-size: 14px; }
+.chantier span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chantier-heure { font-weight: 600; color: var(--texte-doux); }
+.chantier-alerte { border-color: var(--orange); box-shadow: 0 0 0 2px var(--orange); }
+.chantier-avert { white-space: normal !important; color: #8A5A00; font-size: 12px; }
+.chantier-fait { opacity: .55; cursor: pointer; }
+.chantier.glisse { opacity: .4; }
+.chantier-carte { border-left: 6px solid var(--orange); }
+.m-chantier { background: #3A3B36; border: 2px solid #55564F; border-radius: 14px; padding: 14px; margin-bottom: 14px; }
+.m-chantier p { margin: 0 0 4px; }
+.m-chantier-heure { font-weight: 700; color: #FFEE00; }
+.m-chantier-client { font-size: 22px; font-weight: 700; }
+.m-consignes { margin-top: 8px !important; padding: 8px 10px; border-left: 4px solid #FFB020; background: #2B2C28; border-radius: 6px; }
+.m-commencer { margin-top: 12px; width: 100%; }
+.m-chantier .m-bouton { margin-top: 10px; width: 100%; }
+.m-lien-planning { display: block; margin: 10px auto 0; color: #F5F5F0; font-size: 17px; }
+.m-chantier-vide { text-align: center; }
+.m-chantier-autre { opacity: .75; border-style: dashed; }

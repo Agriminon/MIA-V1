@@ -12,7 +12,10 @@ return [
     'travaux'     => 'manager/travaux.php',
     'travail'     => 'manager/travail.php',
     'photo-travail' => 'manager/photo_travail.php',
-    'planning'    => 'manager/bientot.php',
+    'planning'    => 'manager/planning.php',
+    'chantier'    => 'manager/chantier.php',
+    'planifies'   => 'manager/planifies.php',
+    'planning-deplacer' => 'manager/planning_deplacer.php',
     'clients'     => 'manager/clients.php',
     'client'      => 'manager/client.php',
     'client-modifier' => 'manager/client_modifier.php',
@@ -75,5 +78,6 @@ return [
     'api-comprendre' => 'api/comprendre.php',      // fiche 13
     'api-dictee-audio' => 'api/dictee_audio.php',
     'api-discuter'  => 'api/discuter.php',
+    'api-planning' => 'api/planning.php',
     'api-accueil'   => 'api/accueil.php',        // fiche 14
 ];

@@ -21,7 +21,7 @@ for ($i = 0; $i < $vides; $i++) $aAfficher[] = ['description' => '', 'quantite' 
           <form method="post"><?= champ_csrf() ?><button class="bouton bouton-jaune" name="action" value="statut_accepte">Accepté</button></form>
           <form method="post"><?= champ_csrf() ?><button class="bouton" name="action" value="statut_refuse">Refusé</button></form>
         <?php endif; ?>
-        <?php if ($d['statut'] === 'accepte'): ?><button class="bouton" disabled title="Arrive avec le planning (fiche 15)">Planifier</button><?php endif; ?>
+        <?php if ($d['statut'] === 'accepte' && peut('travaux_planifies', 'ajouter')): ?><a class="bouton" href="<?= e(url('chantier', ['devis_id' => $d['id']])) ?>">Planifier</a><?php endif; ?>
       <?php endif; ?>
     <?php endif; ?>
     <?php if ($d && (peut('devis', 'supprimer') || (peut('devis', 'modifier') && in_array($d['statut'], ['envoye', 'accepte', 'refuse'], true)))): ?>

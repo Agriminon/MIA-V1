@@ -676,7 +676,13 @@ function controler_travail(int $id): array
     if ($surface !== null && $haParcelles > 0 && abs($surface - $haParcelles) > max(0.3, $haParcelles * 0.1)) {
         $r['quantite_parcelles'] = nombre_fr($surface) . ' ha facturés, parcelles cochées : ' . nombre_fr($haParcelles) . ' ha.';
     }
-    // 3. Tracteur différent du planning : quand le planning existera (fiche 15).
+    // 3. Tracteur différent de celui du planning (fiche 15).
+    if ($t['planning_id'] && table_existe('planning')) {
+        $pl = ligne('SELECT p.tracteur_id, tr.nom FROM planning p LEFT JOIN tracteurs tr ON tr.id = p.tracteur_id WHERE p.id = ?', [$t['planning_id']]);
+        if ($pl && $pl['tracteur_id'] && (int)$pl['tracteur_id'] !== (int)$t['tracteur_id']) {
+            $r['tracteur_planning'] = 'Le planning prévoyait le ' . $pl['nom'] . ', le chauffeur a encodé ' . ($t['tracteur_id'] ? 'le ' . valeur('SELECT nom FROM tracteurs WHERE id = ?', [$t['tracteur_id']]) : 'aucun tracteur') . '.';
+        }
+    }
     // 4. Aucun produit alors que l'outil en utilise d'habitude.
     if ($t['outil_id'] && !valeur('SELECT COUNT(*) FROM travaux_produits WHERE travail_id = ?', [$id])) {
         $derniers = array_column(lignes("SELECT id FROM travaux WHERE outil_id = ? AND id <> ? AND statut = 'valide' AND archive_le IS NULL ORDER BY date_debut DESC LIMIT 10", [$t['outil_id'], $id]), 'id');
@@ -784,7 +790,7 @@ function contexte_discussion(array $u, array $permis, string $question): string
         $cl = ia_trouver_dans($question, $cat['clients']);
         if ($cl) $c .= "\nParcelles de " . $cl['nom'] . " :\n" . implode("\n", array_map(fn($p) => '- ' . $p['nom'] . ' : ' . nombre_fr($p['surface_ha']) . ' ha' . ($p['culture'] ? ', ' . $p['culture'] : ''), ia_parcelles_client($cl['id']))) . "\n";
     }
-    if (in_array('planning', $permis, true)) $c .= "\nPlanning : pas encore dans MIA (il arrive avec une prochaine étape).\n";
+    if (in_array('planning', $permis, true)) $c .= "\n" . planning_en_texte($u) . "\n";
     if (in_array('prix', $permis, true)) {
         $prix = lignes('SELECT o.nom, u.nom AS unite, q.prix_base FROM outils_quantites q JOIN outils o ON o.id = q.outil_id JOIN unites u ON u.id = q.unite_id WHERE o.archive_le IS NULL AND q.archive_le IS NULL AND q.prix_base IS NOT NULL ORDER BY o.nom');
         if ($prix) $c .= "\nPrix de base des outils (HTVA) :\n" . implode("\n", array_map(fn($p) => '- ' . $p['nom'] . ' : ' . nombre_fr($p['prix_base']) . ' € / ' . $p['unite'], $prix)) . "\n";
@@ -793,6 +799,19 @@ function contexte_discussion(array $u, array $permis, string $question): string
 }
 
 /** Discussion sans IA : quelques réponses simples (entretiens, notes, préparer un formulaire). */
+/** Fiche 15 : les chantiers des 7 prochains jours en phrases (les siens pour un chauffeur, sauf réglage « tout le planning »). */
+function planning_en_texte(array $u): string
+{
+    if (!table_existe('planning')) return 'Pas encore de planning.';
+    require_once MIA_RACINE . '/app/lib/planning.php';
+    $siens = ($u['role'] ?? '') === 'chauffeur' && ($u['planning_visible'] ?? 'siens') !== 'tous';
+    $l = chantiers_periode(date('Y-m-d'), date('Y-m-d', strtotime('+6 days')), $siens ? (int)$u['personne_id'] : null);
+    $l = array_filter($l, fn($c) => $c['statut'] === 'prevu');
+    if (!$l) return $siens ? 'Rien de prévu pour vous ces 7 prochains jours.' : 'Rien de prévu ces 7 prochains jours.';
+    return "Planning des 7 prochains jours :\n" . implode("\n", array_map(fn($c) => '- ' . jour_semaine($c['date']) . ' ' . date('d/m', strtotime($c['date'])) . ' ' . substr($c['debut_prevu'], 0, 5) . '-' . substr($c['fin_prevue'], 0, 5)
+        . ' : ' . $c['client_nom'] . ', ' . $c['outil_nom'] . ($c['tracteur_nom'] ? ', ' . $c['tracteur_nom'] : '') . ($siens ? '' : ' (' . $c['ouvrier_prenom'] . ')') . ($c['consignes'] ? '. Consignes : ' . mb_substr($c['consignes'], 0, 200) : ''), array_slice(array_values($l), 0, 30)));
+}
+
 function discuter_simple(string $question, array $u, array $permis, string $cote): array
 {
     $cat = ia_catalogue();
@@ -829,7 +848,7 @@ function discuter_simple(string $question, array $u, array $permis, string $cote
         return ['reponse' => $notes ? implode("\n", array_map(fn($n) => date_fr($n['cree_le']) . ' : ' . $n['texte'], $notes)) : 'Aucune note de réglage pour ' . $o['nom'] . '.', 'formulaire' => null];
     }
     if (preg_match('/\b(planning|demain|programme)\b/', $q)) {
-        return ['reponse' => in_array('planning', $permis, true) ? 'Le planning n\'est pas encore dans MIA. Il arrive bientôt.' : 'Je n\'ai pas accès à cette information.', 'formulaire' => null];
+        return ['reponse' => in_array('planning', $permis, true) ? planning_en_texte($u) : 'Je n\'ai pas accès à cette information.', 'formulaire' => null];
     }
     return ['reponse' => 'Je ne suis pas encore branchée à l\'intelligence artificielle. Pour l\'instant, je sais répondre sur les entretiens (« prochaine vidange du Case ? »), les notes de réglage des outils, et préparer un formulaire (« prépare un plein de 120 litres pour le Fendt »).', 'formulaire' => null];
 }
