@@ -166,6 +166,24 @@
     if (dernier) { e.tracteur_id = dernier.id; if (dernier.outil_habituel_id && outil(dernier.outil_habituel_id)) e.outil_id = dernier.outil_habituel_id; }
     return e;
   }
+  /* ================= Prestation (fiche 10) : la journée du chauffeur ================= */
+  // Début proposé : l'heure du premier travail encodé ce jour-là par ce chauffeur.
+  function premierDebut(date) {
+    var h = [];
+    elements.forEach(function (x) { if (x.type !== 'prestation' && x.date === date && x.debut) h.push(x.debut); });
+    if (t && t.type === 'travail' && t.date === date && t.debut) h.push(t.debut);
+    ((L && L.envoyes) || []).forEach(function (x) { if (x.type !== 'prestation' && (x.date_debut || '').slice(0, 10) === date) h.push(x.date_debut.slice(11, 16)); });
+    return h.sort()[0] || '';
+  }
+  function nouvellePrestation() {
+    var auj = dateIso(new Date());
+    return {
+      uuid: uuid(), type: 'prestation', cree_le: new Date().toISOString(), etat: 'en_cours',
+      date: auj, debut: premierDebut(auj), debut_auto: true, fin: '', fin_lendemain: false,
+      arrets: { pause: 0, panne: 0, entretien: 0 }, commentaire: '',
+      quantites: {}, options: {}, parcelles: [], produits: [], photos: []
+    };
+  }
   function hectares(e) { return arrondi2(e.parcelles.reduce(function (s, p) { return s + (Number(p.surface_ha) || 0); }, 0)); }
   function dureeMin(e) {
     if (!e.debut || !e.fin) return null;
@@ -180,6 +198,7 @@
   }
   // Quantités Surface et Durée remplies toutes seules, sauf si le chauffeur a tapé une valeur.
   function recalculer(e) {
+    if (e.type === 'prestation') return;
     var o = outil(e.outil_id); var ha = hectares(e);
     if (o) o.quantites.forEach(function (q) {
       var v = e.quantites[q.id] || (e.quantites[q.id] = { valeur: null, manuel: false });
@@ -195,6 +214,12 @@
   // Contrôle avant envoi (cahier 4.5). La même règle tourne sur le serveur (manques_travail).
   function manques(e) {
     var m = [];
+    if (e.type === 'prestation') {
+      if (!e.date) m.push('date');
+      if (!e.debut) m.push('début');
+      if (!e.fin) m.push('fin'); else if (finAvantDebut(e)) m.push('la fin est avant le début');
+      return m;
+    }
     if (!e.client_id && !e.client_uuid) m.push('client');
     var o = outil(e.outil_id);
     if (!o) m.push('outil');
@@ -232,6 +257,10 @@
     var o = outil(e.outil_id);
     var debut = e.date + ' ' + e.debut;
     var dFin = e.fin_lendemain ? dateIso(new Date(new Date(e.date + 'T12:00:00').getTime() + 86400000)) : e.date;
+    if (e.type === 'prestation') {
+      return { type: 'prestation', uuid: e.uuid, date_debut: debut, date_fin: e.fin ? dFin + ' ' + e.fin : null,
+        pause_min: e.arrets.pause, panne_min: e.arrets.panne, entretien_min: e.arrets.entretien, commentaire: e.commentaire };
+    }
     return {
       type: 'travail', uuid: e.uuid,
       date_debut: debut, date_fin: e.fin ? dFin + ' ' + e.fin : null,
@@ -309,6 +338,7 @@
     });
   }
   function resume(e) {
+    if (e.type === 'prestation') { var d = dureeMin(e); return { client: 'Prestation', outil: d != null ? dureeTexte(d) : '', date: e.date, debut: e.debut, fin: e.fin }; }
     var c = clientDe(e); var o = outil(e.outil_id);
     return { client: c ? c.nom : '', outil: o ? o.nom : '', date: e.date, debut: e.debut, fin: e.fin };
   }
@@ -339,13 +369,13 @@
   function retour() { history.back(); }
   window.addEventListener('popstate', function () {
     var haut = pile[pile.length - 1];
-    if (haut && haut.nom === 'travail' && t && JSON.stringify(t) !== tAvant) {
-      if (!window.confirm(haut.existant ? 'Abandonner les changements ?' : 'Abandonner ce travail ?')) {
+    if (haut && (haut.nom === 'travail' || haut.nom === 'prestation') && t && JSON.stringify(t) !== tAvant) {
+      if (!window.confirm(haut.existant ? 'Abandonner les changements ?' : (haut.nom === 'prestation' ? 'Abandonner cette prestation ?' : 'Abandonner ce travail ?'))) {
         history.pushState({ n: pile.length }, ''); return;
       }
     }
     if (pile.length > 1) pile.pop();
-    if (pile[pile.length - 1].nom !== 'travail' && !estSousEcran(pile[pile.length - 1].nom)) t = null;
+    if (['travail', 'prestation'].indexOf(pile[pile.length - 1].nom) < 0 && !estSousEcran(pile[pile.length - 1].nom)) t = null;
     afficher();
   });
   function estSousEcran(n) { return ['heures', 'client', 'nouveau_client', 'tracteur', 'outil', 'quantite', 'option', 'parcelles', 'nouvelle_parcelle', 'produits', 'produits_cat', 'remarque', 'photos'].indexOf(n) >= 0; }
@@ -394,10 +424,10 @@
       (ecran().volet ? voletNouveau() : '');
   };
   function voletNouveau() {
-    var choix = [['travail', 'Travail', true], ['entretien', 'Entretien', false], ['prestation', 'Prestation', false], ['plein', 'Plein carburant', false]];
+    var choix = [['travail', 'Travail', true], ['entretien', 'Entretien', false], ['prestation', 'Prestation', true], ['plein', 'Plein carburant', false]];
     if (PEUT_DEVIS) choix.push(['devis', 'Devis', false]);
     return '<div class="m-voile" data-a="fermer_volet"></div><div class="m-volet" role="dialog" aria-label="Nouveau">' +
-      choix.map(function (c) { return '<button class="gros-bouton' + (c[2] ? ' gros-bouton-jaune' : '') + '"' + (c[2] ? ' data-a="nouveau_travail"' : ' disabled') + '>' + esc(c[1]) + (c[2] ? '' : ' <span class="m-bientot">bientôt</span>') + '</button>'; }).join('') +
+      choix.map(function (c) { return '<button class="gros-bouton' + (c[0] === 'travail' ? ' gros-bouton-jaune' : '') + '"' + (c[2] ? ' data-a="nouveau_' + c[0] + '"' : ' disabled') + '>' + esc(c[1]) + (c[2] ? '' : ' <span class="m-bientot">bientôt</span>') + '</button>'; }).join('') +
       '<button class="lien-bouton m-annuler" data-a="fermer_volet">Annuler</button></div>';
   }
 
@@ -429,6 +459,37 @@
     h += ligne('remarque', 'Remarque', t.remarque ? esc(t.remarque.length > 60 ? t.remarque.slice(0, 60) + '…' : t.remarque) : '', false);
     h += ligne('photos', 'Photo', t.photos.length ? t.photos.length + ' photo' + (t.photos.length > 1 ? 's' : '') : '', false);
     h += '</div>';
+    h += '<div class="m-bas"><button class="m-bouton m-bouton-jaune" data-a="valider">Valider</button></div>';
+    return h;
+  };
+
+  vues.prestation = function () {
+    var d = dureeMin(t); var auj = dateIso(new Date()); var hier = dateIso(new Date(Date.now() - 86400000));
+    var heure = function (nom, val) {
+      return '<div class="m-heure"><label class="m-etiquette" for="h-' + nom + '">' + (nom === 'debut' ? 'Début' : 'Fin') + '</label>' +
+        '<div class="m-heure-ligne"><button class="m-bouton m-petit" data-a="decaler" data-champ="' + nom + '" data-min="-15">−15 min</button>' +
+        '<input id="h-' + nom + '" class="m-input m-input-heure" type="time" step="300" value="' + esc(val) + '" data-champ="' + nom + '">' +
+        '<button class="m-bouton m-petit" data-a="decaler" data-champ="' + nom + '" data-min="15">+15 min</button></div>' +
+        (nom === 'fin' ? '<button class="m-bouton m-maintenant" data-a="maintenant" data-champ="fin">Maintenant</button>' : '') + '</div>';
+    };
+    var h = entete('Prestation', badge(t)) + bandeauMessage();
+    if (t.erreur) h += '<p class="m-message m-message-erreur">' + esc(t.erreur) + '</p>';
+    h += '<div class="m-choix-ligne">' +
+      '<button class="m-bouton' + (t.date === auj ? ' m-actif' : '') + '" data-a="date" data-val="' + auj + '">Aujourd\'hui</button>' +
+      '<button class="m-bouton' + (t.date === hier ? ' m-actif' : '') + '" data-a="date" data-val="' + hier + '">Hier</button>' +
+      '<label class="m-bouton m-date' + (t.date !== auj && t.date !== hier ? ' m-actif' : '') + '">' + (t.date !== auj && t.date !== hier ? dateFr(t.date) : 'Autre date') +
+      '<input type="date" class="m-date-input" value="' + esc(t.date) + '" max="' + auj + '" data-champ="date"></label></div>';
+    h += heure('debut', t.debut);
+    if (t.debut_auto && t.debut) h += '<p class="m-doux">Début repris de votre premier travail du jour.</p>';
+    h += heure('fin', t.fin);
+    h += '<label class="m-case"><input type="checkbox" data-champ="fin_lendemain"' + (t.fin_lendemain ? ' checked' : '') + '> Fin le lendemain (nuit)</label>';
+    if (finAvantDebut(t)) h += '<p class="m-message m-message-erreur">La fin est avant le début.</p>';
+    ['pause', 'panne', 'entretien'].forEach(function (k) {
+      h += '<div class="m-arret"><span>' + esc(L.arrets[k]) + '</span><button class="m-bouton m-petit" data-a="arret" data-k="' + k + '" data-min="-15">−15</button><strong>' + dureeTexte(t.arrets[k]) + '</strong><button class="m-bouton m-petit" data-a="arret" data-k="' + k + '" data-min="15">+15</button></div>';
+    });
+    h += '<label class="m-etiquette" for="p-commentaire">Commentaire</label><textarea id="p-commentaire" class="m-input m-texte m-texte-court" data-champ="commentaire" maxlength="2000">' + esc(t.commentaire) + '</textarea>';
+    h += '<p class="m-duree" aria-live="polite">' + (d != null && !finAvantDebut(t) ? dureeTexte(d) : '–') + '</p>';
+    h += '<p class="m-doux" style="text-align:center">Durée = fin − début − pause.</p>';
     h += '<div class="m-bas"><button class="m-bouton m-bouton-jaune" data-a="valider">Valider</button></div>';
     return h;
   };
@@ -622,10 +683,11 @@
     if (!elements.length) h += '<p class="m-doux">Rien en cours.</p>';
     elements.forEach(function (e) {
       var m = manques(e); var c = clientDe(e); var o = outil(e.outil_id);
-      var attente = e.etat !== 'en_cours';
+      var attente = e.etat !== 'en_cours'; var presta = e.type === 'prestation'; var dp = presta ? dureeMin(e) : null;
       h += '<article class="m-carte ' + (attente ? 'm-carte-attente' : m.length ? 'm-carte-rouge' : 'm-carte-verte') + '">' +
         '<button class="m-carte-corps" data-a="ouvrir_element" data-id="' + esc(e.uuid) + '"' + (attente ? ' disabled' : '') + '>' +
-        '<span class="m-carte-type">Travail</span><strong>' + esc(c ? c.nom : 'Client ?') + '</strong><span>' + esc(o ? o.nom : 'Outil ?') + '</span>' +
+        (presta ? '<span class="m-carte-type">Prestation</span><strong>Ma journée</strong><span>' + (dp != null && !finAvantDebut(e) ? esc(dureeTexte(dp)) : '') + '</span>'
+          : '<span class="m-carte-type">Travail</span><strong>' + esc(c ? c.nom : 'Client ?') + '</strong><span>' + esc(o ? o.nom : 'Outil ?') + '</span>') +
         '<span class="m-sous">' + esc(jourTexte(e.date)) + ' · ' + esc(e.debut || '?') + ' → ' + esc(e.fin || '?') + '</span>' +
         (attente ? '<span class="m-attente">⏱ partira au retour du réseau</span>' : m.length ? '<span class="m-manque">Manque : ' + esc(m.join(', ')) + '</span>' : '<span class="m-pret">Prêt</span>') +
         (e.erreur ? '<span class="m-manque">' + esc(e.erreur) + '</span>' : '') + '</button>' +
@@ -655,7 +717,7 @@
   /* ================= Actions ================= */
   function editer(e) {
     t = JSON.parse(JSON.stringify(e)); tAvant = JSON.stringify(t);
-    ouvrir('travail', { existant: elements.some(function (x) { return x.uuid === e.uuid; }) });
+    ouvrir(e.type === 'prestation' ? 'prestation' : 'travail', { existant: elements.some(function (x) { return x.uuid === e.uuid; }) });
   }
   function choisirClient(cle) {
     var c = clientsTous().filter(function (x) { return x.cle === cle; })[0];
@@ -691,6 +753,9 @@
       case 'nouveau_travail':
         if (!L) { window.alert('Les listes ne sont pas encore sur le téléphone. Connectez-vous une fois au réseau.'); return; }
         ecran().volet = false; t = nouveauTravail(); tAvant = JSON.stringify(t); ouvrir('travail', { existant: false }); break;
+      case 'nouveau_prestation':
+        if (!L) { window.alert('Les listes ne sont pas encore sur le téléphone. Connectez-vous une fois au réseau.'); return; }
+        ecran().volet = false; t = nouvellePrestation(); tAvant = JSON.stringify(t); ouvrir('prestation', { existant: false }); break;
       case 'encours': ouvrir('encours'); break;
       case 'heures': case 'client': case 'tracteur': case 'outil': case 'produits': case 'remarque': case 'photos':
         ouvrir(a); break;
@@ -699,10 +764,10 @@
         ouvrir('parcelles'); break;
       case 'quantite': case 'option': ouvrir(a, { id: +id }); break;
       case 'categorie': ouvrir('produits_cat', { id: +id }); break;
-      case 'date': t.date = b.getAttribute('data-val'); afficher(); break;
+      case 'date': t.date = b.getAttribute('data-val'); if (t.type === 'prestation' && t.debut_auto) t.debut = premierDebut(t.date); afficher(); break;
       case 'decaler': {
         var ch = b.getAttribute('data-champ');
-        t[ch] = decalerHeure(t[ch] || heureArrondie(new Date()), +b.getAttribute('data-min')); afficher(); break;
+        t[ch] = decalerHeure(t[ch] || heureArrondie(new Date()), +b.getAttribute('data-min')); if (ch === 'debut') t.debut_auto = false; afficher(); break;
       }
       case 'maintenant': t[b.getAttribute('data-champ')] = heureArrondie(new Date()); afficher(); break;
       case 'arret': { var k = b.getAttribute('data-k'); t.arrets[k] = Math.max(0, t.arrets[k] + (+b.getAttribute('data-min'))); afficher(); break; }
@@ -769,7 +834,7 @@
         break;
       }
       case 'supprimer': {
-        if (!window.confirm('Supprimer ce travail ? Il n\'a pas encore quitté le téléphone.')) return;
+        if (!window.confirm('Supprimer cet élément ? Il n\'a pas encore quitté le téléphone.')) return;
         var s = elements.filter(function (x) { return x.uuid === id; })[0];
         Promise.all((s ? s.photos : []).map(function (p) { return effacer('photos', p); }))
           .then(function () { return effacer('elements', id); }).then(rechargerElements).then(afficher);
@@ -793,8 +858,8 @@
       if (el.checked && info) t.produits.push({ produit_id: pid, nom: info.nom, unite_dosage: info.unite_dosage, sans_dosage: info.sans_dosage, dose: null, total: null, total_manuel: false });
       afficher(); return;
     }
-    if (ch === 'date' && el.value) { t.date = el.value; afficher(); return; }
-    if (ch === 'debut' || ch === 'fin') { t[ch] = el.value; afficher(); return; }
+    if (ch === 'date' && el.value) { t.date = el.value; if (t.type === 'prestation' && t.debut_auto) t.debut = premierDebut(t.date); afficher(); return; }
+    if (ch === 'debut' || ch === 'fin') { t[ch] = el.value; if (ch === 'debut') t.debut_auto = false; afficher(); return; }
     if (ch === 'fin_lendemain') { t.fin_lendemain = el.checked; afficher(); return; }
     if (ch === 'photo' && el.files && el.files[0]) {
       reduirePhoto(el.files[0]).then(function (blob) {
@@ -814,6 +879,7 @@
     if (ch === 'recherche') { ecran().q = el.value; afficher(); return; }
     if (ch === 'compteur_debut' || ch === 'compteur_fin') { t[ch] = el.value; return; }
     if (ch === 'remarque') { t.remarque = el.value.slice(0, 5000); return; }
+    if (ch === 'commentaire') { t.commentaire = el.value.slice(0, 2000); return; }
     if (ch === 'quantite') {
       var v = t.quantites[ecran().id] || (t.quantites[ecran().id] = {});
       v.valeur = lireNombre(el.value); v.manuel = true; return;

@@ -225,6 +225,7 @@ body.mobile button { font-family: inherit; }
 .m-petit { min-height: 48px; font-size: 16px; padding: 0 12px; }
 .m-input { width: 100%; min-height: 56px; border-radius: 12px; border: 2px solid #55564F; background: #1F201C; color: var(--clair); font: inherit; font-size: 20px; padding: 0 14px; }
 .m-texte { padding: 12px 14px; min-height: 160px; }
+.m-texte-court { min-height: 90px; }
 .m-input:focus { outline: 3px solid var(--jaune); outline-offset: 1px; }
 .m-etiquette { display: flex; flex-direction: column; gap: 6px; font-size: 15px; color: var(--gris); font-weight: 600; margin-top: 8px; }
 .m-choix-ligne { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }

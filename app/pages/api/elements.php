@@ -1,10 +1,17 @@
 <?php
-// Fiche 7 : reçoit un élément envoyé par le téléphone (travail). Un numéro unique déjà reçu est ignoré.
+// Fiches 7 et 10 : reçoit un élément envoyé par le téléphone (travail ou prestation). Un numéro unique déjà reçu est ignoré.
 require_once MIA_RACINE . '/app/lib/travaux.php';
 if (!est_post()) json(['erreur' => 'methode'], 405);
 $u = api_utilisateur();
 $e = json_decode((string)file_get_contents('php://input'), true);
 if (!is_array($e)) json(['ok' => false, 'erreur' => 'Données illisibles.'], 400);
-if (($e['type'] ?? '') !== 'travail') json(['ok' => false, 'erreur' => 'Type inconnu.'], 400);
-$r = recevoir_travail($e, $u);
+$type = $e['type'] ?? '';
+if ($type === 'prestation') {   // fiche 10 : relevé d'heures
+    require_once MIA_RACINE . '/app/lib/releves.php';
+    $r = recevoir_releve($e, $u);
+} elseif ($type === 'travail') {
+    $r = recevoir_travail($e, $u);
+} else {
+    json(['ok' => false, 'erreur' => 'Type inconnu.'], 400);
+}
 json($r, $r['ok'] ? 200 : 422);

@@ -53,7 +53,7 @@ Elles viennent des fiches de fonctions :
 | 7 | Appli chauffeur : travail | ✅ |
 | 8 | Travaux à valider | ✅ |
 | 9 | Prix et lignes à facturer | ✅ |
-| 10 | Relevé d'heures | à faire |
+| 10 | Relevé d'heures | ✅ |
 | 11 | Entretiens et pleins | à faire |
 | 12 | Devis du chauffeur | à faire |
 | 13 | Dictée et Discuter avec Mia | à faire |

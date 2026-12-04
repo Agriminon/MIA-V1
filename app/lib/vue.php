@@ -35,13 +35,19 @@ function menu_manager(): array
     } catch (Throwable) {
         // la table travaux arrive avec la fiche 7
     }
+    $releves = 0;
+    try {
+        $releves = (int)valeur("SELECT COUNT(*) FROM releves WHERE statut = 'a_valider' AND archive_le IS NULL");
+    } catch (Throwable) {
+        // la table releves arrive avec la fiche 10
+    }
     return [
         ['cle' => 'accueil',    'titre' => 'Accueil',                 'page' => 'accueil'],
         ['cle' => 'travaux',    'titre' => 'Travaux',                 'page' => 'travaux', 'badge' => $aValider],
         ['cle' => 'planning',   'titre' => 'Planning',                'page' => 'planning'],
         ['cle' => 'clients',    'titre' => 'Clients et parcelles',    'page' => 'clients'],
         ['cle' => 'materiel',   'titre' => 'Matériel',                'page' => 'materiel'],
-        ['cle' => 'personnel',  'titre' => 'Personnel et heures',     'page' => 'personnel'],
+        ['cle' => 'personnel',  'titre' => 'Personnel et heures',     'page' => 'personnel', 'badge' => $releves],
         ['cle' => 'stocks',     'titre' => 'Stocks',                  'page' => 'stocks'],
         ['cle' => 'proforma',   'titre' => 'Pro forma et devis',      'page' => 'proforma'],
         ['cle' => 'documents',  'titre' => 'Documents',               'page' => 'documents'],

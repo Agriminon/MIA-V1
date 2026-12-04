@@ -196,3 +196,21 @@ document.addEventListener('change', function (ev) {
   }
   [debut, fin, pause].forEach(function (el) { if (el) el.addEventListener('input', duree); });
 })();
+
+// Fiche 10 : durée du relevé = fin − début − pause (une fin plus tôt que le début tombe le lendemain).
+(function () {
+  'use strict';
+  var form = document.querySelector('form[data-releve]');
+  if (!form) return;
+  var debut = form.querySelector('[data-heure-r="debut"]'), fin = form.querySelector('[data-heure-r="fin"]'), pause = form.querySelector('[data-heure-r="pause"]');
+  var sortie = form.querySelector('[data-duree-r]');
+  function min(h) { var p = (h || '').split(':'); return p.length === 2 ? (+p[0]) * 60 + (+p[1]) : null; }
+  function maj() {
+    var d = min(debut.value), f = min(fin.value);
+    if (d === null || f === null) return;
+    if (f <= d) f += 1440;
+    var m = f - d - (parseInt(pause.value, 10) || 0);
+    sortie.textContent = Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0') + (min(fin.value) <= d ? ' (fin le lendemain)' : '');
+  }
+  [debut, fin, pause].forEach(function (el) { el.addEventListener('input', maj); });
+})();

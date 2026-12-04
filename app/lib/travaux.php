@@ -67,12 +67,19 @@ function listes_mobile(array $u): array
     }
 
     $envoyes = array_map(fn($t) => [
-        'uuid' => $t['uuid'], 'client' => $t['client_nom'], 'outil' => $t['outil_nom'], 'date_debut' => $t['date_debut'],
+        'type' => 'travail', 'uuid' => $t['uuid'], 'client' => $t['client_nom'], 'outil' => $t['outil_nom'], 'date_debut' => $t['date_debut'],
         'date_fin' => $t['date_fin'], 'statut' => $t['statut'], 'envoye_le' => $t['envoye_le'],
     ], lignes('SELECT t.uuid, t.date_debut, t.date_fin, t.statut, t.envoye_le, c.nom AS client_nom, o.nom AS outil_nom
                FROM travaux t LEFT JOIN clients c ON c.id = t.client_id LEFT JOIN outils o ON o.id = t.outil_id
                WHERE t.ouvrier_id = ? AND t.source = \'mobile\' AND t.envoye_le >= ? AND t.archive_le IS NULL
                ORDER BY t.envoye_le DESC LIMIT 100', [$personneId, date('Y-m-d H:i:s', strtotime('-7 days'))]));
+
+    // Fiche 10 : les prestations envoyées rejoignent la même liste.
+    if (table_existe('releves')) {
+        require_once MIA_RACINE . '/app/lib/releves.php';
+        $envoyes = array_merge($envoyes, releves_envoyes($personneId));
+        usort($envoyes, fn($a, $b) => strcmp((string)$b['envoye_le'], (string)$a['envoye_le']));
+    }
 
     return [
         'genere_le' => date('c'),
