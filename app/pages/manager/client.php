@@ -62,6 +62,7 @@ if ($onglet === 'notes') $donnees['notes'] = notes_de('client', $id);
 if ($onglet === 'fichiers') $donnees['fichiers'] = fichiers_de('client', $id);
 if ($onglet === 'historique') $donnees['historique'] = historique_de('client', $id, 200);
 if ($onglet === 'parcelles' && table_existe('parcelles')) {
-    $donnees['parcelles'] = lignes('SELECT * FROM parcelles WHERE client_id = ? AND archive_le IS NULL ORDER BY nom', [$id]);
+    require_once MIA_RACINE . '/app/lib/parcelles.php';
+    $donnees['parcelles'] = parcelles_du_client($id);
 }
 page('manager/client', $donnees);

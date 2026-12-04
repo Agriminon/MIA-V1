@@ -67,8 +67,8 @@ function colonne_triable(string $libelle, string $cle, string $page, array $para
 function sous_menu_clients(string $actif): string
 {
     $html = '<nav class="filtres" aria-label="Clients et parcelles">';
-    foreach (['clients' => 'Clients', 'parcelles' => 'Parcelles'] as $p => $t) {
-        if ($p === 'parcelles' && !table_existe('parcelles')) continue;
+    foreach (['clients' => 'Clients', 'parcelles' => 'Parcelles', 'assolements' => 'Assolements'] as $p => $t) {
+        if ($p !== 'clients' && !table_existe('parcelles')) continue;
         $html .= '<a class="filtre' . ($actif === $p ? ' actif' : '') . '" href="' . e(url($p)) . '">' . e($t) . '</a>';
     }
     return $html . '</nav>';

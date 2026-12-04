@@ -174,6 +174,9 @@ function fusionner_client(int $doublonId, int $bonId): array
         if (table_existe('parcelles')) {
             $deplace['parcelles'] = requete('UPDATE parcelles SET client_id = ? WHERE client_id = ?', [$bonId, $doublonId])->rowCount();
         }
+        if (table_existe('assolements')) {
+            requete('UPDATE assolements SET client_id = ? WHERE client_id = ?', [$bonId, $doublonId]);
+        }
         requete('UPDATE clients SET client_facture_id = ? WHERE client_facture_id = ?', [$bonId, $doublonId]);
         requete("UPDATE notes SET fiche_id = ? WHERE fiche = 'client' AND fiche_id = ?", [$bonId, $doublonId]);
         requete("UPDATE fichiers SET fiche_id = ? WHERE fiche = 'client' AND fiche_id = ?", [$bonId, $doublonId]);
