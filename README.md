@@ -46,7 +46,7 @@ Elles viennent des fiches de fonctions :
 | 0 | Base : connexion, menu, droits, historique | ✅ |
 | 1 | Clients | ✅ |
 | 2 | Parcelles et assolements | ✅ |
-| 3 | Tracteurs | à faire |
+| 3 | Tracteurs | ✅ |
 | 4 | Outils | à faire |
 | 5 | Produits | à faire |
 | 6 | Comptes et droits | à faire |

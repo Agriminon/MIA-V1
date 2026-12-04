@@ -73,3 +73,14 @@ function sous_menu_clients(string $actif): string
     }
     return $html . '</nav>';
 }
+
+/** Sous-onglets du menu Matériel. */
+function sous_menu_materiel(string $actif): string
+{
+    $html = '<nav class="filtres" aria-label="Matériel">';
+    foreach (['tracteurs' => 'Tracteurs', 'outils' => 'Outils'] as $p => $t) {
+        if ($p === 'outils' && !table_existe('outils')) continue;
+        $html .= '<a class="filtre' . ($actif === $p ? ' actif' : '') . '" href="' . e(url($p)) . '">' . e($t) . '</a>';
+    }
+    return $html . '</nav>';
+}
