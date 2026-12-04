@@ -70,6 +70,12 @@ return [
     'devis'       => 'manager/devis.php',
     'devis-apercu' => 'manager/devis_apercu.php',
     'documents'   => 'manager/documents.php',
+    'commande-refuser' => 'manager/commande_refuser.php',          // fiche 18
+    'parametres-acces-client' => 'manager/parametres_acces_client.php',
+    'espace'      => 'client/espace.php',                         // fiche 18 : espace du client
+    'espace-parcelle' => 'client/parcelle.php',
+    'espace-assolement' => 'client/assolement.php',
+    'espace-document' => 'client/document.php',
     'parametres'  => 'manager/parametres.php',
     'parametres-ia' => 'manager/parametres_ia.php',
     'mia'         => 'manager/mia.php',

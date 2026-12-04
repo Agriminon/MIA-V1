@@ -96,6 +96,10 @@ function alertes_accueil(): array
         if ($atelier) $a[] = ['couleur' => 'vert', 'url' => url('tracteurs', ['filtre' => 'atelier']),
             'gras' => count($atelier) . (count($atelier) > 1 ? ' tracteurs' : ' tracteur') . ' à l\'arrêt', 'texte' => ' (atelier) : ' . implode(', ', $atelier)];
     }
+    if (table_existe('commandes')) {   // fiche 18 : commandes des clients, parcelles changées par un client
+        require_once MIA_RACINE . '/app/lib/acces_client.php';
+        $a = array_merge($a, alertes_acces_client());
+    }
     $rang = ['rouge' => 0, 'orange' => 1, 'vert' => 2, 'gris' => 3];
     usort($a, fn($x, $y) => $rang[$x['couleur']] <=> $rang[$y['couleur']]);
     return $a;
@@ -109,7 +113,7 @@ function donnees_accueil(): array
     if (peut('travaux_realises')) $c['a_facturer'] = ['titre' => 'Travaux à facturer', 'url' => url('travaux', ['onglet' => 'realises', 'facturation' => 'a_facturer']),
         'nb' => (int)valeur("SELECT COUNT(*) FROM travaux WHERE statut = 'valide' AND statut_facturation = 'a_facturer' AND archive_le IS NULL")];
     if (peut('proforma')) $c['proforma'] = ['titre' => 'Pro forma à envoyer', 'url' => url('pro-formas', ['statut' => 'a_envoyer']),
-        'nb' => table_existe('pro_formas') ? (int)valeur("SELECT COUNT(*) FROM pro_formas WHERE statut = 'brouillon' AND archive_le IS NULL") : 0];   // fiche 17
+        'nb' => table_existe('factures') ? (int)valeur("SELECT COUNT(*) FROM factures WHERE type = 'pro_forma' AND statut = 'a_envoyer' AND archive_le IS NULL") : 0];   // fiche 17
     if (table_existe('devis') && peut('devis')) {
         require_once MIA_RACINE . '/app/lib/devis.php';
         $c['devis'] = ['titre' => 'Devis reçus des chauffeurs', 'nb' => nb_devis_recus(), 'url' => url('devis-liste', ['statut' => 'recu'])];

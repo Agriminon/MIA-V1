@@ -38,6 +38,7 @@ if (est_post()) {
     }
     $d = chantier_depuis_post();
     $d['devis_id'] = post_entier('devis_id');
+    $commandeId = $c ? 0 : (int)post_entier('commande_id');   // fiche 18
     $err = erreurs_chantier($d);
     if ($err) {
         $_SESSION['chantier_post'] = $_POST;
@@ -45,6 +46,11 @@ if (est_post()) {
         rediriger('chantier', $c ? ['id' => $id] : ['reprise' => 1]);
     }
     $nouvelId = enregistrer_chantier($d, $c ? $id : null);
+    if ($commandeId && table_existe('commandes')) {
+        require_once MIA_RACINE . '/app/lib/acces_client.php';
+        requete('UPDATE planning SET commande_id = ? WHERE id = ?', [$commandeId, $nouvelId]);
+        commande_planifiee($commandeId, $nouvelId);
+    }
     $avert = conflits_planning(chantiers_periode($d['date'], $d['date']))[$nouvelId] ?? null;
     if ($d['tracteur_id'] && valeur("SELECT etat FROM tracteurs WHERE id = ?", [$d['tracteur_id']]) === 'atelier') $avert = trim(($avert ? $avert . ' ; ' : '') . 'ce tracteur est à l\'atelier');
     flash(($c ? 'Chantier enregistré.' : 'Chantier planifié. Le chauffeur le voit sur son téléphone.') . ($avert ? ' Attention : ' . $avert . '.' : ''), $avert ? 'erreur' : 'ok');
@@ -65,7 +71,18 @@ if ($c) {
     $v = ['date' => date_valide($_GET['date'] ?? null) ? $_GET['date'] : date('Y-m-d'), 'debut_prevu' => $hDebut, 'fin_prevue' => $hFin,
         'ouvrier_id' => (int)($_GET['ouvrier_id'] ?? 0) ?: null, 'tracteur_id' => (int)($_GET['tracteur_id'] ?? 0) ?: null,
         'client_id' => (int)($_GET['client_id'] ?? 0) ?: null, 'outil_id' => null, 'consignes' => null, 'parcelles' => [], 'options' => [],
-        'devis_id' => (int)($_GET['devis_id'] ?? 0) ?: null];
+        'devis_id' => (int)($_GET['devis_id'] ?? 0) ?: null, 'commande_id' => (int)($_GET['commande_id'] ?? 0) ?: null];
+    if ($v['commande_id'] && table_existe('commandes')) {   // fiche 18 : commande d'un client
+        require_once MIA_RACINE . '/app/lib/acces_client.php';
+        $co = commande((int)$v['commande_id']);
+        if ($co && $co['statut'] === 'nouvelle') {
+            $v['client_id'] = (int)$co['client_id'];
+            $v['outil_id'] = $co['outil_id'] ? (int)$co['outil_id'] : null;
+            $v['parcelles'] = array_map('intval', array_column($co['parcelles'], 'id'));
+            if (empty($_GET['date'])) $v['date'] = max($co['periode_du'], date('Y-m-d'));
+            $v['consignes'] = trim('Commande du client (entre le ' . date_fr($co['periode_du']) . ' et le ' . date_fr($co['periode_au']) . ')' . ($co['texte'] ? ' : ' . $co['texte'] : '') . ($co['remarque'] ? '. ' . $co['remarque'] : ''));
+        } else $v['commande_id'] = null;
+    }
     if ($v['devis_id'] && table_existe('devis')) {
         $dv = ligne('SELECT client_id, numero, texte_chauffeur, remarque FROM devis WHERE id = ?', [$v['devis_id']]);
         if ($dv) {

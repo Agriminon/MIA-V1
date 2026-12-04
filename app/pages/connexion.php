@@ -20,7 +20,7 @@ if (est_post()) {
             header('Location: ' . $retour);
             exit;
         }
-        rediriger($r['role'] === 'chauffeur' ? 'mobile' : 'accueil');
+        rediriger($r['role'] === 'chauffeur' ? 'mobile' : ($r['role'] === 'client' ? 'espace' : 'accueil'));
     }
 }
 page('connexion', ['mise_en_page' => 'simple', 'titre' => 'Connexion', 'erreur' => $erreur, 'identifiant' => $identifiant]);

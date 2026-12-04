@@ -25,6 +25,32 @@ $periode = $vue === 'jour'
     <?php if ($peutAjouter): ?><a class="bouton bouton-jaune" href="<?= e(url('chantier', ['date' => $date])) ?>">Nouveau chantier</a><?php endif; ?>
   </div>
 </header>
+<?php if (!empty($commandes)): ?>
+<section class="carte">
+  <h2>Commandes à planifier <span class="badge"><?= count($commandes) ?></span></h2>
+  <div class="tableau-boite"><table class="tableau">
+    <thead><tr><th>Client</th><th>Travail souhaité</th><th>Période</th><th class="nombre">Hectares</th><th>Remarque</th><th></th></tr></thead>
+    <tbody>
+    <?php foreach ($commandes as $co): ?>
+      <tr>
+        <td><a href="<?= e(url('client', ['id' => $co['client_id']])) ?>"><?= e($co['client_nom']) ?></a></td>
+        <td><?= e($co['outil_nom'] ?? ('Autre : ' . $co['texte'])) ?></td>
+        <td><?= e(date_fr($co['periode_du'])) ?> au <?= e(date_fr($co['periode_au'])) ?></td>
+        <td class="nombre"><?= $co['ha'] > 0 ? e(nombre_fr($co['ha'])) : '' ?></td>
+        <td><?= e((string)$co['remarque']) ?></td>
+        <td class="boutons">
+          <?php if ($peutAjouter): ?><a class="bouton bouton-petit bouton-jaune" href="<?= e(url('chantier', ['commande_id' => $co['id']])) ?>">Planifier</a>
+          <details class="menu-plus"><summary class="bouton bouton-petit">Refuser</summary><div class="menu-plus-contenu">
+            <form method="post" action="<?= e(url('commande-refuser')) ?>" class="formulaire"><?= champ_csrf() ?><input type="hidden" name="id" value="<?= (int)$co['id'] ?>">
+              <label for="refus-<?= (int)$co['id'] ?>">Message pour le client</label><input id="refus-<?= (int)$co['id'] ?>" name="message" maxlength="500" required placeholder="Pas possible cette semaine, rappelez-nous…">
+              <button class="bouton bouton-danger">Refuser la commande</button></form></div></details><?php endif; ?>
+        </td>
+      </tr>
+    <?php endforeach; ?>
+    </tbody>
+  </table></div>
+</section>
+<?php endif; ?>
 <div class="planning-boite">
 <table class="planning<?= $vue === 'jour' ? ' planning-jour' : '' ?>" data-planning data-par="<?= e($par) ?>" data-deplacer="<?= $peutModifier ? e(url('planning-deplacer')) : '' ?>">
   <thead>

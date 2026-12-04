@@ -86,6 +86,7 @@ function outil_depuis_post(): array
         'tva_forfait' => $tva('tva_forfait'),
         'compte_compta' => post_texte('compte_compta', 20),
         'stats_seulement' => post_case('stats_seulement'),
+    ] + (table_existe('commandes') ? ['visible_client' => post_case('visible_client')] : []) + [
         'surnoms' => post_texte('surnoms', 2000),
         'commentaire' => post_texte('commentaire', 5000),
     ];

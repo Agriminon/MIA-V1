@@ -397,3 +397,16 @@ document.querySelectorAll('[data-inventaire] tbody tr').forEach(function (tr) {
   tout.addEventListener('change', function () { cases.forEach(function (c) { c.checked = tout.checked; }); maj(); });
   cases.forEach(function (c) { c.addEventListener('change', maj); });
 })();
+
+// Fiche 18 : total des hectares cochés dans la commande du client.
+(function () {
+  'use strict';
+  var f = document.querySelector('[data-commande-parcelles]');
+  if (!f) return;
+  var sortie = f.querySelector('[data-total-ha]');
+  function maj() {
+    var t = 0; f.querySelectorAll('input[type=checkbox]').forEach(function (c) { if (c.checked) t += parseFloat(c.getAttribute('data-ha')) || 0; });
+    sortie.textContent = t ? '(' + t.toLocaleString('fr-BE', { maximumFractionDigits: 2 }) + ' ha cochés)' : '';
+  }
+  f.addEventListener('change', maj); maj();
+})();

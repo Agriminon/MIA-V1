@@ -461,3 +461,19 @@ input.modifie, select.modifie { border-color: var(--texte) !important; }
 .quantite-moins { color: var(--rouge); }
 .quantite-plus { color: #1E7B22; }
 .stock-grand { font-family: 'Barlow Condensed', sans-serif; font-size: 34px; font-weight: 700; margin: 0; }
+
+/* Fiche 18 : espace client (téléphone d'abord) */
+body.espace-client { background: var(--fond, #F4F2EC); margin: 0; }
+.ec-entete { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 16px; background: #2B2C28; color: #fff; }
+.ec-marque { font: 700 22px 'Barlow Condensed', sans-serif; color: #FFE600; letter-spacing: .5px; } .ec-marque span { color: #fff; }
+.ec-qui { display: flex; align-items: center; gap: 12px; font-weight: 600; } .ec-qui .lien-bouton { color: #fff; opacity: .8; }
+.ec-onglets { display: flex; gap: 6px; overflow-x: auto; padding: 10px 16px; background: #fff; border-bottom: 1px solid var(--bord, #E2E0D8); }
+.ec-onglets a { flex-shrink: 0; padding: 10px 14px; border-radius: 10px; text-decoration: none; color: inherit; font-weight: 600; min-height: 44px; box-sizing: border-box; }
+.ec-onglets a.actif { background: #FFE600; }
+.ec-contenu { max-width: 900px; margin: 0 auto; padding: 16px; }
+.ec-travail { border-top: 1px solid var(--bord, #E2E0D8); padding: 10px 0; }
+.ec-travail:first-child { border-top: 0; }
+.ec-travail h3 { margin: 0 0 4px; font-size: 17px; }
+.ec-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.ec-stats div { background: #fff; border: 1px solid var(--bord, #E2E0D8); border-radius: 12px; padding: 10px 12px; }
+.ec-stats strong { display: block; font-size: 22px; }

@@ -27,6 +27,9 @@ const ACTIONS = ['ajouter' => 'Ajouter', 'consulter' => 'Consulter', 'modifier' 
 
 const ROLES = ['chauffeur' => 'Chauffeur', 'bureau' => 'Bureau', 'gerant' => 'Gérant'];
 
+/** Fiche 18 : les seules pages qu'un client (agriculteur) connecté peut ouvrir. */
+const PAGES_CLIENT = ['espace', 'espace-parcelle', 'espace-assolement', 'espace-document', 'fichier', 'deconnexion', 'mot-de-passe', 'connexion'];
+
 function demarrer_session(): void
 {
     if (session_status() === PHP_SESSION_ACTIVE) return;
@@ -53,9 +56,9 @@ function moi(): ?array
     }
     if (!$id) return $cache = null;
     $u = ligne(
-        'SELECT u.*, p.prenom, p.nom, p.initiales, p.couleur
-         FROM utilisateurs u JOIN personnel p ON p.id = u.personne_id
-         WHERE u.id = ? AND u.actif = 1',
+        "SELECT u.*, COALESCE(p.prenom, c.nom) AS prenom, COALESCE(p.nom, '') AS nom, COALESCE(p.initiales, 'Client') AS initiales, p.couleur
+         FROM utilisateurs u LEFT JOIN personnel p ON p.id = u.personne_id LEFT JOIN clients c ON c.id = u.client_id
+         WHERE u.id = ? AND u.actif = 1 AND (u.personne_id IS NOT NULL OR u.client_id IS NOT NULL)",
         [$id]
     );
     // Téléphone déconnecté par le bureau : la session en cours s'arrête aussi.
@@ -118,7 +121,7 @@ function exiger_manager(): void
 {
     exiger_connexion();
     if (!in_array(moi()['role'], ['bureau', 'gerant'], true)) {
-        rediriger('mobile');
+        rediriger(moi()['role'] === 'client' ? 'espace' : 'mobile');
     }
 }
 

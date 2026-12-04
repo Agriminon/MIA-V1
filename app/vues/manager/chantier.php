@@ -36,6 +36,7 @@ $h5 = fn($h) => $h ? substr((string)$h, 0, 5) : '';
       data-options="<?= e(json_encode((object)$val('options'))) ?>" data-parcelles-url="<?= e(url('parcelles-client')) ?>">
   <?= champ_csrf() ?><input type="hidden" name="version" value="<?= (int)$val('version') ?>">
   <?php if ($val('devis_id')): ?><input type="hidden" name="devis_id" value="<?= (int)$val('devis_id') ?>"><?php endif; ?>
+  <?php if ($val('commande_id')): ?><input type="hidden" name="commande_id" value="<?= (int)$val('commande_id') ?>"><p class="avertissement">Chantier préparé à partir de la commande du client. En l'enregistrant, la commande passe « planifiée ».</p><?php endif; ?>
   <fieldset <?= $modifiable ? '' : 'disabled' ?>>
   <section class="carte"><div class="grille-champs">
     <?= rendre('partiels/choix_client', ['nom' => 'client_id', 'libelle' => 'Client *', 'id_valeur' => $val('client_id'), 'texte_valeur' => $val('client_nom')]) ?>

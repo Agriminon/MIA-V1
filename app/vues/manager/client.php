@@ -93,6 +93,8 @@ $info = fn($v) => $v !== null && $v !== '' ? e($v) : '<span class="doux">—</sp
 <?php elseif ($onglet === 'travaux'): ?><?= rendre('partiels/travaux_fiche', ['travaux' => $travaux]) ?>
 <?php elseif ($onglet === 'travaux' || $onglet === 'statistiques'): ?>
   <section class="carte"><p class="vide">Les statistiques arrivent avec une prochaine fiche.</p></section>
+<?php elseif ($onglet === 'acces'): ?>
+  <?= rendre('manager/client_acces', get_defined_vars()) ?>
 <?php elseif ($onglet === 'notes'): ?>
   <?= rendre('partiels/notes', ['notes' => $notes, 'module' => 'clients']) ?>
 <?php elseif ($onglet === 'fichiers'): ?>

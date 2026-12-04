@@ -42,4 +42,5 @@ page('manager/planning', [
     'lignes' => $lignes, 'cases' => $cases, 'conflits' => conflits_planning($chantiers),
     'charges' => array_map('charge_jour', $jours),
     'peutAjouter' => peut('travaux_planifies', 'ajouter'), 'peutModifier' => peut('travaux_planifies', 'modifier'),
+    'commandes' => table_existe('commandes') ? (function () { require_once MIA_RACINE . '/app/lib/acces_client.php'; return commandes_a_planifier(); })() : [],
 ]);

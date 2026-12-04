@@ -8,7 +8,9 @@ declare(strict_types=1);
  */
 function page(string $vue, array $donnees = []): void
 {
-    $miseEnPage = $donnees['mise_en_page'] ?? (moi() && moi()['role'] !== 'chauffeur' ? 'manager' : 'simple');
+    $role = moi()['role'] ?? null;
+    $miseEnPage = $donnees['mise_en_page'] ?? ($role === 'client' ? 'client' : ($role && $role !== 'chauffeur' ? 'manager' : 'simple'));
+    if ($vue === 'erreur' && $role === 'client') $miseEnPage = 'client';
     if ($vue === 'erreur' && moi() && moi()['role'] === 'chauffeur') $miseEnPage = 'mobile';
     $contenu = rendre($vue, $donnees);
     echo rendre('mise_en_page_' . $miseEnPage, $donnees + ['contenu' => $contenu]);

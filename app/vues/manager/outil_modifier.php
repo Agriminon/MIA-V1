@@ -11,6 +11,7 @@
     <?= champ('tva_forfait', 'TVA forfait', $v, $erreurs, ['type' => 'select', 'requis' => true, 'choix' => TAUX_TVA, 'aide' => 'Taux par défaut à confirmer.']) ?>
     <?= champ('compte_compta', 'N° de compte comptable', $v, $erreurs, ['attrs' => 'maxlength="20"']) ?>
     <?= champ('stats_seulement', 'Statistiques seulement (ne produit aucune ligne à facturer)', $v, $erreurs, ['type' => 'checkbox']) ?>
+    <?php if (table_existe('commandes')): ?><?= champ('visible_client', 'Visible pour les clients (ils peuvent le commander depuis leur espace)', $v, $erreurs, ['type' => 'checkbox']) ?><?php endif; ?>
   </div></fieldset>
   <fieldset><legend>Dictée et réglages</legend><div class="grille-champs">
     <?= champ('surnoms', 'Surnoms', $v, $erreurs, ['type' => 'textarea', 'aide' => 'Un par ligne (« la Rauch 2 », « la Ropa »).']) ?>

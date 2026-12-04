@@ -61,7 +61,7 @@ Elles viennent des fiches de fonctions :
 | 15 | Planning manuel | ✅ |
 | 16 | Stocks | ✅ |
 | 17 | Pro forma et documents (partie A : pro forma ; partie B factures définitives à venir) | ✅ partie A |
-| 18 | Accès client | à faire |
+| 18 | Accès client | ✅ |
 | 19 | Karnott, exports, carte | à faire |
 | 20 | Import LÉA | à faire |
 
