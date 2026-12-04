@@ -1,0 +1,856 @@
+// MIA Mobile : l'appli du chauffeur (fiche 7).
+// Tout marche sans réseau : les listes et les travaux sont gardés sur le téléphone (IndexedDB)
+// et partent seuls quand le réseau revient. Sans bibliothèque.
+(function () {
+  'use strict';
+  var racine = document.getElementById('appli');
+  if (!racine) return;
+
+  var BASE = racine.getAttribute('data-base');
+  var UTILISATEUR = racine.getAttribute('data-utilisateur');
+  var PRENOM = racine.getAttribute('data-prenom');
+  var PEUT_DEVIS = racine.getAttribute('data-devis') === '1';
+  var PHOTOS_MAX = 5;
+  var api = function (p) { return BASE + '?p=' + p; };
+
+  /* ================= Petits outils ================= */
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; });
+  }
+  function uuid() {
+    if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+    var b = new Uint8Array(16); crypto.getRandomValues(b);
+    b[6] = (b[6] & 15) | 64; b[8] = (b[8] & 63) | 128;
+    var h = Array.prototype.map.call(b, function (x) { return (x + 256).toString(16).slice(1); }).join('');
+    return h.slice(0, 8) + '-' + h.slice(8, 12) + '-' + h.slice(12, 16) + '-' + h.slice(16, 20) + '-' + h.slice(20);
+  }
+  function nb(n, dec) {
+    if (n == null || n === '' || isNaN(n)) return '';
+    return Number(n).toLocaleString('fr-BE', { minimumFractionDigits: dec == null ? 2 : dec, maximumFractionDigits: dec == null ? 2 : dec });
+  }
+  function nbLibre(n) { // 4,3 ou 12 (sans zéros inutiles)
+    if (n == null || n === '' || isNaN(n)) return '';
+    return Number(n).toLocaleString('fr-BE', { maximumFractionDigits: 2 });
+  }
+  function lireNombre(s) {
+    if (s == null) return null;
+    s = String(s).trim().replace(/\s/g, '').replace(',', '.');
+    if (s === '' || isNaN(s)) return null;
+    return Number(s);
+  }
+  function arrondi2(n) { return Math.round(n * 100) / 100; }
+  function deuxChiffres(n) { return (n < 10 ? '0' : '') + n; }
+  function dateIso(d) { return d.getFullYear() + '-' + deuxChiffres(d.getMonth() + 1) + '-' + deuxChiffres(d.getDate()); }
+  function heureArrondie(d) { // 14h22 devient 14h20
+    var m = Math.floor(d.getMinutes() / 5) * 5;
+    return deuxChiffres(d.getHours()) + ':' + deuxChiffres(m);
+  }
+  function decalerHeure(h, minutes) {
+    if (!h) return h;
+    var p = h.split(':'); var t = (+p[0]) * 60 + (+p[1]) + minutes;
+    t = ((t % 1440) + 1440) % 1440;
+    return deuxChiffres(Math.floor(t / 60)) + ':' + deuxChiffres(t % 60);
+  }
+  function dateFr(iso) { if (!iso) return ''; var p = iso.slice(0, 10).split('-'); return p[2] + '/' + p[1]; }
+  function jourTexte(iso) {
+    var auj = dateIso(new Date()); var hier = dateIso(new Date(Date.now() - 86400000));
+    return iso === auj ? "Aujourd'hui" : iso === hier ? 'Hier' : dateFr(iso);
+  }
+  function dureeTexte(min) {
+    if (min == null) return '';
+    var neg = min < 0; min = Math.abs(min);
+    return (neg ? '−' : '') + Math.floor(min / 60) + 'h' + deuxChiffres(min % 60);
+  }
+
+  /* ================= Mémoire du téléphone (IndexedDB) ================= */
+  var db = null;
+  function ouvrirDb() {
+    return new Promise(function (ok, ko) {
+      var r = indexedDB.open('mia-' + UTILISATEUR, 1);
+      r.onupgradeneeded = function () {
+        var d = r.result;
+        d.createObjectStore('cle');
+        d.createObjectStore('elements', { keyPath: 'uuid' });
+        d.createObjectStore('photos', { keyPath: 'uuid' });
+      };
+      r.onsuccess = function () { db = r.result; ok(); };
+      r.onerror = function () { ko(r.error); };
+    });
+  }
+  function tx(store, mode, fn) {
+    return new Promise(function (ok, ko) {
+      var t = db.transaction(store, mode); var s = t.objectStore(store); var res;
+      var r = fn(s); if (r) r.onsuccess = function () { res = r.result; };
+      t.oncomplete = function () { ok(res); }; t.onerror = function () { ko(t.error); };
+    });
+  }
+  var lire = function (store, cle) { return tx(store, 'readonly', function (s) { return s.get(cle); }); };
+  var ecrire = function (store, val, cle) { return tx(store, 'readwrite', function (s) { return cle === undefined ? s.put(val) : s.put(val, cle); }); };
+  var effacer = function (store, cle) { return tx(store, 'readwrite', function (s) { return s.delete(cle); }); };
+  var tous = function (store) { return tx(store, 'readonly', function (s) { return s.getAll(); }); };
+
+  /* ================= État ================= */
+  var L = null;             // listes du serveur (clients, parcelles, outils…)
+  var elements = [];        // travaux validés mais pas encore partis
+  var nouveaux = [];        // clients et parcelles créés sur le téléphone, pas encore partis
+  var envoyesLocaux = [];   // ce qui est parti de ce téléphone (pour « Envoyés ces 7 derniers jours »)
+  var pile = [];            // écrans ouverts
+  var t = null;             // travail en cours de modification
+  var tAvant = '';          // pour savoir s'il a changé
+  var enLigne = navigator.onLine;
+  var envoiEnCours = false;
+  var message = null;       // petit message en haut (après un envoi…)
+
+  /* ================= Listes ================= */
+  function clientsTous() {
+    var res = (L ? L.clients : []).map(function (c) { return { cle: 'c' + c.id, id: c.id, uuid: null, nom: c.nom, localite: c.localite, nouveau: c.nouveau }; });
+    nouveaux.forEach(function (n) { if (n.sorte === 'client') res.push({ cle: 'u' + n.uuid, id: null, uuid: n.uuid, nom: n.donnees.nom, localite: n.donnees.localite, nouveau: true }); });
+    return res;
+  }
+  function clientDe(e) {
+    if (!e) return null;
+    return clientsTous().filter(function (c) { return (e.client_id && c.id === e.client_id) || (e.client_uuid && c.uuid === e.client_uuid); })[0] || null;
+  }
+  function parcellesDuClient(e) {
+    var res = [];
+    if (!e || (!e.client_id && !e.client_uuid)) return res;
+    if (e.client_id && L) L.parcelles.forEach(function (p) { if (p.client_id === e.client_id) res.push({ cle: 'p' + p.id, id: p.id, uuid: null, nom: p.nom, surface_ha: p.surface_ha, culture: p.culture, culture_id: p.culture_id, nouveau: p.nouveau }); });
+    nouveaux.forEach(function (n) {
+      if (n.sorte !== 'parcelle') return;
+      var d = n.donnees;
+      if ((e.client_id && d.client_id === e.client_id) || (e.client_uuid && d.client_uuid === e.client_uuid)) {
+        res.push({ cle: 'u' + n.uuid, id: null, uuid: n.uuid, nom: d.nom, surface_ha: d.surface_ha, culture: null, culture_id: null, nouveau: true });
+      }
+    });
+    res.sort(function (a, b) { return a.nom.localeCompare(b.nom, 'fr'); });
+    return res;
+  }
+  function outil(id) { return L ? L.outils.filter(function (o) { return o.id === id; })[0] || null : null; }
+  function tracteur(id) { return L ? L.tracteurs.filter(function (x) { return x.id === id; })[0] || null : null; }
+  function produitInfo(id) {
+    var r = null;
+    (L ? L.produits : []).forEach(function (c) { c.produits.forEach(function (p) { if (p.id === id) r = p; }); });
+    return r;
+  }
+
+  function chargerListes() {
+    if (!navigator.onLine) return Promise.resolve(false);
+    return fetch(api('api-listes'), { credentials: 'same-origin', headers: { 'X-MIA': '1' } })
+      .then(function (r) {
+        if (r.status === 401) { reconnecter(); throw new Error('401'); }
+        if (!r.ok) throw new Error('http ' + r.status);
+        return r.json();
+      })
+      .then(function (l) { L = l; return ecrire('cle', l, 'listes'); })
+      .then(function () { majReseau(true); return true; })
+      .catch(function () { majReseau(navigator.onLine); return false; });
+  }
+  function reconnecter() {
+    message = { type: 'erreur', texte: 'Votre connexion a expiré. Reconnectez-vous : vos travaux restent sur le téléphone.' };
+    window.location = BASE + '?p=connexion&retour=' + encodeURIComponent(location.pathname + location.search);
+  }
+
+  /* ================= Travail : valeurs calculées ================= */
+  function nouveauTravail() {
+    var maintenant = new Date();
+    var e = {
+      uuid: uuid(), type: 'travail', cree_le: new Date().toISOString(), etat: 'en_cours',
+      date: dateIso(maintenant), debut: heureArrondie(maintenant), fin: '', fin_lendemain: false,
+      arrets: { pause: 0, panne: 0, attente: 0, deplacement: 0, entretien: 0 },
+      compteur_debut: '', compteur_fin: '',
+      client_id: null, client_uuid: null, tracteur_id: null, outil_id: null,
+      quantites: {}, options: {}, parcelles: [], produits: [], remarque: '', photos: []
+    };
+    // Tracteur : le dernier utilisé ; outil : l'outil habituel de ce tracteur (fiches 3 et 4).
+    var dernier = L ? L.tracteurs.filter(function (x) { return x.recent; })[0] : null;
+    if (dernier) { e.tracteur_id = dernier.id; if (dernier.outil_habituel_id && outil(dernier.outil_habituel_id)) e.outil_id = dernier.outil_habituel_id; }
+    return e;
+  }
+  function hectares(e) { return arrondi2(e.parcelles.reduce(function (s, p) { return s + (Number(p.surface_ha) || 0); }, 0)); }
+  function dureeMin(e) {
+    if (!e.debut || !e.fin) return null;
+    var d = e.debut.split(':'), f = e.fin.split(':');
+    var m = (+f[0]) * 60 + (+f[1]) - ((+d[0]) * 60 + (+d[1])) + (e.fin_lendemain ? 1440 : 0);
+    return m - (e.arrets.pause || 0);   // la panne n'est pas déduite (à confirmer, cahier 13)
+  }
+  function finAvantDebut(e) {
+    if (!e.debut || !e.fin) return false;
+    var d = e.debut.split(':'), f = e.fin.split(':');
+    return (+f[0]) * 60 + (+f[1]) + (e.fin_lendemain ? 1440 : 0) <= (+d[0]) * 60 + (+d[1]);
+  }
+  // Quantités Surface et Durée remplies toutes seules, sauf si le chauffeur a tapé une valeur.
+  function recalculer(e) {
+    var o = outil(e.outil_id); var ha = hectares(e);
+    if (o) o.quantites.forEach(function (q) {
+      var v = e.quantites[q.id] || (e.quantites[q.id] = { valeur: null, manuel: false });
+      if (v.manuel) return;
+      if (q.type === 'surface') v.valeur = ha > 0 ? ha : null;
+      if (q.type === 'duree') { var d = dureeMin(e); v.valeur = d != null && d > 0 ? arrondi2(d / 60) : null; }
+    });
+    e.produits.forEach(function (p) {
+      if (p.total_manuel || p.sans_dosage || p.dose == null) return;
+      p.total = ha > 0 ? arrondi2(p.dose * ha) : null;
+    });
+  }
+  // Contrôle avant envoi (cahier 4.5). La même règle tourne sur le serveur (manques_travail).
+  function manques(e) {
+    var m = [];
+    if (!e.client_id && !e.client_uuid) m.push('client');
+    var o = outil(e.outil_id);
+    if (!o) m.push('outil');
+    if (!e.debut) m.push('début');
+    if (!e.fin) m.push('fin');
+    else if (finAvantDebut(e)) m.push('la fin est avant le début');
+    if (o) {
+      o.quantites.forEach(function (q) { var v = e.quantites[q.id]; if (q.obligatoire && !(v && v.valeur > 0)) m.push('quantité ' + q.unite); });
+      o.listes.forEach(function (l) { if (l.obligatoire && !e.options[l.id]) m.push(l.libelle.toLowerCase()); });
+    }
+    return m;
+  }
+  function optionsParDefaut(e) {
+    var o = outil(e.outil_id); if (!o || !L) return;
+    var rec = (e.client_id && L.options_recentes[e.client_id]) || {};
+    o.listes.forEach(function (l) {
+      if (e.options[l.id]) return;
+      var v = rec[l.id];
+      if (v && l.valeurs.some(function (x) { return x.id === v; })) e.options[l.id] = v;
+    });
+  }
+
+  /* ================= Envoi ================= */
+  function postJson(p, donnees) {
+    return fetch(api(p), {
+      method: 'POST', credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json', 'X-MIA': '1' },
+      body: JSON.stringify(donnees)
+    }).then(function (r) {
+      if (r.status === 401) { reconnecter(); throw new Error('401'); }
+      return r.json().catch(function () { return { ok: false, erreur: 'Réponse illisible' }; }).then(function (j) { j._code = r.status; return j; });
+    });
+  }
+  function charge(e) {
+    var o = outil(e.outil_id);
+    var debut = e.date + ' ' + e.debut;
+    var dFin = e.fin_lendemain ? dateIso(new Date(new Date(e.date + 'T12:00:00').getTime() + 86400000)) : e.date;
+    return {
+      type: 'travail', uuid: e.uuid,
+      date_debut: debut, date_fin: e.fin ? dFin + ' ' + e.fin : null,
+      pause_min: e.arrets.pause, panne_min: e.arrets.panne, attente_min: e.arrets.attente,
+      deplacement_min: e.arrets.deplacement, entretien_min: e.arrets.entretien,
+      compteur_debut: lireNombre(e.compteur_debut), compteur_fin: lireNombre(e.compteur_fin),
+      client_id: e.client_id, client_uuid: e.client_uuid, tracteur_id: e.tracteur_id, outil_id: e.outil_id,
+      quantites: o ? o.quantites.map(function (q) { var v = e.quantites[q.id]; return { quantite_id: q.id, valeur: v ? v.valeur : null }; }) : [],
+      options: Object.keys(e.options).map(function (lid) {
+        var l = o ? o.listes.filter(function (x) { return x.id === +lid; })[0] : null;
+        var v = l ? l.valeurs.filter(function (x) { return x.id === e.options[lid]; })[0] : null;
+        return { liste_id: +lid, valeur_id: e.options[lid], libelle: v ? v.libelle : null };
+      }),
+      parcelles: e.parcelles.map(function (p) { return { parcelle_id: p.id, parcelle_uuid: p.uuid, surface_ha: p.surface_ha, culture: p.culture }; }),
+      produits: e.produits.map(function (p) { return { produit_id: p.produit_id, dose: p.dose, total: p.total }; }),
+      remarque: e.remarque, nb_photos: e.photos.length
+    };
+  }
+  // Envoie d'abord les clients et parcelles « nouveaux », puis les travaux, puis leurs photos.
+  function toutEnvoyer() {
+    if (envoiEnCours || !navigator.onLine) return Promise.resolve();
+    var aFaire = elements.filter(function (e) { return e.etat === 'a_envoyer' || e.etat === 'photos'; });
+    if (!aFaire.length) return Promise.resolve();
+    envoiEnCours = true;
+    var chaine = Promise.resolve();
+    nouveaux.slice().sort(function (a, b) { return a.sorte === 'client' ? -1 : 1; }).forEach(function (n) {
+      chaine = chaine.then(function () {
+        return postJson(n.sorte === 'client' ? 'api-clients' : 'api-parcelles', Object.assign({ uuid: n.uuid }, n.donnees)).then(function (r) {
+          if (r.ok) { nouveaux = nouveaux.filter(function (x) { return x.uuid !== n.uuid; }); return ecrire('cle', nouveaux, 'nouveaux'); }
+        });
+      });
+    });
+    aFaire.forEach(function (e) {
+      chaine = chaine.then(function () {
+        if (e.etat === 'photos') return envoyerPhotos(e);
+        return postJson('api-elements', charge(e)).then(function (r) {
+          if (r.ok) { e.etat = 'photos'; e.erreur = null; return ecrire('elements', e).then(function () { return envoyerPhotos(e); }); }
+          if (r._code === 422) {   // refusé : il manque quelque chose, il redevient modifiable
+            e.etat = 'en_cours'; e.erreur = r.manque ? 'Manque : ' + r.manque.join(', ') : (r.erreur || 'Refusé par le serveur');
+            return ecrire('elements', e);
+          }
+        });
+      });
+    });
+    return chaine.catch(function () { /* pas de réseau : on réessaiera */ })
+      .then(function () { envoiEnCours = false; return rechargerElements(); })
+      .then(function () { return chargerListes(); })
+      .then(function () { afficher(); });
+  }
+  function envoyerPhotos(e) {
+    var chaine = Promise.resolve();
+    (e.photos || []).slice().forEach(function (pid) {
+      chaine = chaine.then(function () { return lire('photos', pid); }).then(function (ph) {
+        if (!ph) return;
+        var fd = new FormData();
+        fd.append('travail_uuid', e.uuid); fd.append('uuid', pid); fd.append('photo', ph.blob, pid + '.jpg');
+        return fetch(api('api-photos'), { method: 'POST', credentials: 'same-origin', headers: { 'X-MIA': '1' }, body: fd })
+          .then(function (r) { return r.json(); })
+          .then(function (j) { if (j.ok || j.erreur === 'Déjà 5 photos.') return effacer('photos', pid); });
+      });
+    });
+    return chaine.then(function () {
+      return tous('photos').then(function (ph) {
+        var reste = ph.filter(function (x) { return x.element === e.uuid; });
+        if (reste.length) return;   // une photo n'est pas partie : on réessaiera
+        envoyesLocaux.unshift({ uuid: e.uuid, resume: resume(e), envoye_le: new Date().toISOString() });
+        envoyesLocaux = envoyesLocaux.filter(function (x) { return Date.now() - new Date(x.envoye_le).getTime() < 7 * 86400000; }).slice(0, 100);
+        return ecrire('cle', envoyesLocaux, 'envoyes').then(function () { return effacer('elements', e.uuid); });
+      });
+    });
+  }
+  function rechargerElements() {
+    return tous('elements').then(function (l) {
+      elements = l.sort(function (a, b) { return (a.date + a.debut).localeCompare(b.date + b.debut); });
+    });
+  }
+  function resume(e) {
+    var c = clientDe(e); var o = outil(e.outil_id);
+    return { client: c ? c.nom : '', outil: o ? o.nom : '', date: e.date, debut: e.debut, fin: e.fin };
+  }
+
+  /* ================= Photos : réduites à ~1 600 px avant l'envoi ================= */
+  function reduirePhoto(fichier) {
+    return new Promise(function (ok) {
+      var img = new Image(); var u = URL.createObjectURL(fichier);
+      img.onload = function () {
+        var max = 1600, w = img.naturalWidth, h = img.naturalHeight;
+        if (w > max || h > max) { var k = max / Math.max(w, h); w = Math.round(w * k); h = Math.round(h * k); }
+        var c = document.createElement('canvas'); c.width = w; c.height = h;
+        c.getContext('2d').drawImage(img, 0, 0, w, h);
+        URL.revokeObjectURL(u);
+        c.toBlob(function (b) { ok(b || fichier); }, 'image/jpeg', 0.82);
+      };
+      img.onerror = function () { URL.revokeObjectURL(u); ok(fichier); };
+      img.src = u;
+    });
+  }
+
+  /* ================= Navigation ================= */
+  function ouvrir(nom, params) {
+    pile.push(Object.assign({ nom: nom }, params || {}));
+    history.pushState({ n: pile.length }, '');
+    afficher(); window.scrollTo(0, 0);
+  }
+  function retour() { history.back(); }
+  window.addEventListener('popstate', function () {
+    var haut = pile[pile.length - 1];
+    if (haut && haut.nom === 'travail' && t && JSON.stringify(t) !== tAvant) {
+      if (!window.confirm(haut.existant ? 'Abandonner les changements ?' : 'Abandonner ce travail ?')) {
+        history.pushState({ n: pile.length }, ''); return;
+      }
+    }
+    if (pile.length > 1) pile.pop();
+    if (pile[pile.length - 1].nom !== 'travail' && !estSousEcran(pile[pile.length - 1].nom)) t = null;
+    afficher();
+  });
+  function estSousEcran(n) { return ['heures', 'client', 'nouveau_client', 'tracteur', 'outil', 'quantite', 'option', 'parcelles', 'nouvelle_parcelle', 'produits', 'produits_cat', 'remarque', 'photos'].indexOf(n) >= 0; }
+  function ecran() { return pile[pile.length - 1]; }
+
+  /* ================= Affichage ================= */
+  function entete(titre, droite) {
+    return '<header class="m-entete"><button class="m-retour" data-a="retour" aria-label="Retour">‹</button><h1>' + esc(titre) + '</h1>' + (droite || '') + '</header>';
+  }
+  function badge(e) {
+    var m = manques(e);
+    return m.length ? '<span class="m-etat m-etat-rouge">À compléter</span>' : '<span class="m-etat m-etat-vert">Complet</span>';
+  }
+  function ligne(action, nom, valeur, obligatoireVide, extra) {
+    return '<button class="m-ligne' + (obligatoireVide ? ' m-ligne-vide' : '') + '" data-a="' + action + '"' + (extra || '') + '>' +
+      '<span class="m-ligne-nom">' + esc(nom) + '</span>' +
+      '<span class="m-ligne-val">' + (valeur ? valeur : (obligatoireVide ? 'à remplir' : '<span class="m-doux">—</span>')) + '</span>' +
+      '<span class="m-chevron" aria-hidden="true">›</span></button>';
+  }
+  function bandeauMessage() {
+    if (!message) return '';
+    var h = '<p class="m-message m-message-' + message.type + '" role="status">' + esc(message.texte) + '</p>';
+    message = null; return h;
+  }
+
+  var vues = {};
+
+  vues.accueil = function () {
+    var rouges = elements.filter(function (e) { return e.etat === 'en_cours' && manques(e).length; }).length;
+    var verts = elements.filter(function (e) { return e.etat === 'en_cours' && !manques(e).length; }).length;
+    var attente = elements.filter(function (e) { return e.etat !== 'en_cours'; }).length;
+    return '<header class="mobile-entete"><p class="mobile-bonjour">Bonjour ' + esc(PRENOM) + '</p><p class="date-du-jour">' + esc(new Date().toLocaleDateString('fr-BE', { weekday: 'long', day: 'numeric', month: 'long' })) + '</p></header>' +
+      bandeauMessage() +
+      '<nav class="mobile-boutons" aria-label="Actions">' +
+      '<button class="gros-bouton gros-bouton-jaune" data-a="volet">Nouveau</button>' +
+      '<button class="gros-bouton" disabled aria-disabled="true">Discuter avec Mia <span class="m-bientot">bientôt</span></button>' +
+      '<button class="gros-bouton" data-a="encours">En cours' +
+      (rouges ? ' <span class="m-pastille m-pastille-rouge" aria-label="' + rouges + ' à compléter">' + rouges + '</span>' : '') +
+      (verts ? ' <span class="m-pastille m-pastille-verte" aria-label="' + verts + ' prêts à envoyer">' + verts + '</span>' : '') +
+      (attente ? ' <span class="m-pastille m-pastille-attente" aria-label="' + attente + ' en attente de réseau">' + attente + '</span>' : '') +
+      '</button></nav>' +
+      '<section class="m-reserve" aria-label="Planning"><p class="m-doux">Votre planning apparaîtra ici.</p></section>' +
+      '<footer class="mobile-pied">' + (enLigne ? '' : '<p class="m-horsreseau">Hors réseau</p>') +
+      (!L ? '<p class="m-doux">Listes pas encore chargées : connectez-vous une fois au réseau.</p>' : '') +
+      '<button class="lien-bouton" data-a="deconnecter">Se déconnecter</button></footer>' +
+      (ecran().volet ? voletNouveau() : '');
+  };
+  function voletNouveau() {
+    var choix = [['travail', 'Travail', true], ['entretien', 'Entretien', false], ['prestation', 'Prestation', false], ['plein', 'Plein carburant', false]];
+    if (PEUT_DEVIS) choix.push(['devis', 'Devis', false]);
+    return '<div class="m-voile" data-a="fermer_volet"></div><div class="m-volet" role="dialog" aria-label="Nouveau">' +
+      choix.map(function (c) { return '<button class="gros-bouton' + (c[2] ? ' gros-bouton-jaune' : '') + '"' + (c[2] ? ' data-a="nouveau_travail"' : ' disabled') + '>' + esc(c[1]) + (c[2] ? '' : ' <span class="m-bientot">bientôt</span>') + '</button>'; }).join('') +
+      '<button class="lien-bouton m-annuler" data-a="fermer_volet">Annuler</button></div>';
+  }
+
+  vues.travail = function () {
+    recalculer(t);
+    var o = outil(t.outil_id); var c = clientDe(t); var tr = tracteur(t.tracteur_id);
+    var d = dureeMin(t); var ha = hectares(t);
+    var h = entete('Travail', badge(t)) + bandeauMessage();
+    if (t.erreur) h += '<p class="m-message m-message-erreur">' + esc(t.erreur) + '</p>';
+    var heures = esc(jourTexte(t.date)) + ' · ' + esc(t.debut || '?') + ' → ' + (t.fin ? esc(t.fin) + (t.fin_lendemain ? ' (lendemain)' : '') : '<span class="m-rouge">fin ?</span>') + (d != null && !finAvantDebut(t) ? ' · ' + dureeTexte(d) : '');
+    if (finAvantDebut(t)) heures += '<br><span class="m-rouge">La fin est avant le début</span>';
+    h += '<div class="m-lignes">';
+    h += ligne('heures', 'Heures', heures, !t.debut || !t.fin || finAvantDebut(t));
+    h += ligne('client', 'Client', c ? esc(c.nom) + (c.nouveau ? ' <span class="m-nouveau">nouveau</span>' : '') : '', !c);
+    h += ligne('tracteur', 'Tracteur', tr ? esc(tr.nom) : '', false);
+    h += ligne('outil', 'Outil', o ? esc(o.nom) : '', !o);
+    if (o) {
+      o.quantites.forEach(function (q) {
+        var v = t.quantites[q.id];
+        h += ligne('quantite', 'Quantité ' + q.unite, v && v.valeur != null ? nbLibre(v.valeur) + ' ' + esc(q.unite) : '', q.obligatoire && !(v && v.valeur > 0), ' data-id="' + q.id + '"');
+      });
+      o.listes.forEach(function (l) {
+        var v = l.valeurs.filter(function (x) { return x.id === t.options[l.id]; })[0];
+        h += ligne('option', l.libelle, v ? esc(v.libelle) : '', l.obligatoire && !v, ' data-id="' + l.id + '"');
+      });
+    }
+    h += ligne('parcelles', 'Parcelles', t.parcelles.length ? t.parcelles.length + (t.parcelles.length > 1 ? ' parcelles · ' : ' parcelle · ') + nb(ha) + ' ha' : (c ? '' : '<span class="m-doux">choisir d\'abord le client</span>'), false);
+    h += ligne('produits', 'Produits', t.produits.length ? t.produits.map(function (p) { return esc(p.nom); }).join(', ') : '', false);
+    h += ligne('remarque', 'Remarque', t.remarque ? esc(t.remarque.length > 60 ? t.remarque.slice(0, 60) + '…' : t.remarque) : '', false);
+    h += ligne('photos', 'Photo', t.photos.length ? t.photos.length + ' photo' + (t.photos.length > 1 ? 's' : '') : '', false);
+    h += '</div>';
+    h += '<div class="m-bas"><button class="m-bouton m-bouton-jaune" data-a="valider">Valider</button></div>';
+    return h;
+  };
+
+  vues.heures = function () {
+    var d = dureeMin(t); var auj = dateIso(new Date()); var hier = dateIso(new Date(Date.now() - 86400000));
+    var heure = function (nom, val) {
+      return '<div class="m-heure"><label class="m-etiquette" for="h-' + nom + '">' + (nom === 'debut' ? 'Début' : 'Fin') + '</label>' +
+        '<div class="m-heure-ligne"><button class="m-bouton m-petit" data-a="decaler" data-champ="' + nom + '" data-min="-15">−15 min</button>' +
+        '<input id="h-' + nom + '" class="m-input m-input-heure" type="time" step="300" value="' + esc(val) + '" data-champ="' + nom + '">' +
+        '<button class="m-bouton m-petit" data-a="decaler" data-champ="' + nom + '" data-min="15">+15 min</button></div>' +
+        '<button class="m-bouton m-maintenant" data-a="maintenant" data-champ="' + nom + '">Maintenant</button></div>';
+    };
+    var totalArrets = Object.keys(t.arrets).reduce(function (s, k) { return s + t.arrets[k]; }, 0);
+    var h = entete('Heures');
+    h += '<div class="m-choix-ligne">' +
+      '<button class="m-bouton' + (t.date === auj ? ' m-actif' : '') + '" data-a="date" data-val="' + auj + '">Aujourd\'hui</button>' +
+      '<button class="m-bouton' + (t.date === hier ? ' m-actif' : '') + '" data-a="date" data-val="' + hier + '">Hier</button>' +
+      '<label class="m-bouton m-date' + (t.date !== auj && t.date !== hier ? ' m-actif' : '') + '">' + (t.date !== auj && t.date !== hier ? dateFr(t.date) : 'Autre date') +
+      '<input type="date" class="m-date-input" value="' + esc(t.date) + '" max="' + auj + '" data-champ="date"></label></div>';
+    h += heure('debut', t.debut) + heure('fin', t.fin);
+    h += '<label class="m-case"><input type="checkbox" data-champ="fin_lendemain"' + (t.fin_lendemain ? ' checked' : '') + '> Fin le lendemain (travail de nuit)</label>';
+    if (finAvantDebut(t)) h += '<p class="m-message m-message-erreur">La fin est avant le début.</p>';
+    h += '<details class="m-details" data-details="arrets"' + (totalArrets || ecran().arrets ? ' open' : '') + '><summary class="m-ligne"><span class="m-ligne-nom">Arrêts</span><span class="m-ligne-val">' + (totalArrets ? dureeTexte(totalArrets) : 'aucun') + '</span></summary>';
+    Object.keys(L.arrets).forEach(function (k) {
+      h += '<div class="m-arret"><span>' + esc(L.arrets[k]) + '</span><button class="m-bouton m-petit" data-a="arret" data-k="' + k + '" data-min="-15">−15</button><strong>' + dureeTexte(t.arrets[k]) + '</strong><button class="m-bouton m-petit" data-a="arret" data-k="' + k + '" data-min="15">+15</button></div>';
+    });
+    h += '<p class="m-doux">La pause est retirée de la durée. La panne ne l\'est pas.</p></details>';
+    h += '<details class="m-details" data-details="compteur"' + (t.compteur_debut || t.compteur_fin || ecran().compteur ? ' open' : '') + '><summary class="m-ligne"><span class="m-ligne-nom">Compteur</span><span class="m-ligne-val">' + (t.compteur_debut || t.compteur_fin ? esc(t.compteur_debut) + ' → ' + esc(t.compteur_fin) : '<span class="m-doux">facultatif</span>') + '</span></summary>' +
+      '<div class="m-deux"><label class="m-etiquette">Début<input class="m-input" inputmode="decimal" value="' + esc(t.compteur_debut) + '" data-champ="compteur_debut"></label>' +
+      '<label class="m-etiquette">Fin<input class="m-input" inputmode="decimal" value="' + esc(t.compteur_fin) + '" data-champ="compteur_fin"></label></div></details>';
+    h += '<p class="m-duree" aria-live="polite">' + (d != null && !finAvantDebut(t) ? dureeTexte(d) : '–') + '</p>';
+    h += '<div class="m-bas"><button class="m-bouton m-bouton-jaune" data-a="retour">OK</button></div>';
+    return h;
+  };
+
+  vues.client = function () {
+    var q = ecran().q || ''; var nq = q.toLowerCase();
+    var liste = clientsTous();
+    var h = entete('Client') + '<input class="m-input m-recherche" type="search" placeholder="Rechercher un client…" value="' + esc(q) + '" data-champ="recherche" autocomplete="off">';
+    h += '<button class="m-bouton m-ajout" data-a="nouveau_client">+ Nouveau client</button>';
+    var choisi = clientDe(t);
+    var bouton = function (c) {
+      return '<button class="m-choix' + (choisi && choisi.cle === c.cle ? ' m-actif' : '') + '" data-a="choisir_client" data-cle="' + esc(c.cle) + '">' + esc(c.nom) +
+        (c.localite ? '<span class="m-sous">' + esc(c.localite) + '</span>' : '') + (c.nouveau ? ' <span class="m-nouveau">nouveau</span>' : '') + '</button>';
+    };
+    if (!nq) {
+      var rec = (L.clients_recents || []).map(function (id) { return liste.filter(function (c) { return c.id === id; })[0]; }).filter(Boolean);
+      if (rec.length) h += '<h2 class="m-titre">Récents</h2><div class="m-liste">' + rec.map(bouton).join('') + '</div>';
+      h += '<h2 class="m-titre">Tous</h2>';
+    }
+    var trouves = liste.filter(function (c) { return !nq || (c.nom + ' ' + (c.localite || '')).toLowerCase().indexOf(nq) >= 0; });
+    h += '<div class="m-liste" id="liste-clients">' + trouves.slice(0, 150).map(bouton).join('') + '</div>';
+    if (trouves.length > 150) h += '<p class="m-doux">Tapez quelques lettres pour voir les autres.</p>';
+    if (!trouves.length) h += '<p class="m-doux">Aucun client trouvé. Créez-le avec « + Nouveau client ».</p>';
+    return h;
+  };
+  vues.nouveau_client = function () {
+    return entete('Nouveau client') + '<p class="m-doux">Le bureau le vérifiera. Vous pouvez l\'utiliser tout de suite.</p>' +
+      '<label class="m-etiquette">Nom <span class="m-rouge">*</span><input class="m-input" id="nc-nom" maxlength="100" autocomplete="off"></label>' +
+      '<label class="m-etiquette">Localité<input class="m-input" id="nc-localite" maxlength="100" autocomplete="off"></label>' +
+      '<div class="m-bas"><button class="m-bouton m-bouton-jaune" data-a="creer_client">Créer et choisir</button></div>';
+  };
+
+  vues.tracteur = function () {
+    var h = entete('Tracteur') + '<div class="m-liste">';
+    h += '<button class="m-choix' + (!t.tracteur_id ? ' m-actif' : '') + '" data-a="choisir_tracteur" data-id="">Aucun tracteur</button>';
+    L.tracteurs.forEach(function (x) {
+      h += '<button class="m-choix' + (t.tracteur_id === x.id ? ' m-actif' : '') + '" data-a="choisir_tracteur" data-id="' + x.id + '">' + esc(x.nom) +
+        (x.recent ? ' <span class="m-sous">récent</span>' : '') + (x.atelier ? ' <span class="m-sous m-rouge">à l\'atelier</span>' : '') + '</button>';
+    });
+    return h + '</div>';
+  };
+  vues.outil = function () {
+    var q = (ecran().q || '').toLowerCase();
+    var h = entete('Outil') + '<input class="m-input m-recherche" type="search" placeholder="Rechercher un outil…" value="' + esc(ecran().q || '') + '" data-champ="recherche" autocomplete="off"><div class="m-liste">';
+    var tr = tracteur(t.tracteur_id);
+    var liste = L.outils.slice();
+    if (tr && tr.outil_habituel_id) liste.sort(function (a, b) { return (b.id === tr.outil_habituel_id) - (a.id === tr.outil_habituel_id); });
+    liste.filter(function (o) { return !q || (o.nom + ' ' + o.type_travail).toLowerCase().indexOf(q) >= 0; }).forEach(function (o) {
+      h += '<button class="m-choix' + (t.outil_id === o.id ? ' m-actif' : '') + '" data-a="choisir_outil" data-id="' + o.id + '">' + esc(o.nom) +
+        '<span class="m-sous">' + esc(o.type_travail) + (tr && tr.outil_habituel_id === o.id ? ' · habituel' : '') + '</span></button>';
+    });
+    return h + '</div>';
+  };
+  vues.quantite = function () {
+    var o = outil(t.outil_id); var q = o.quantites.filter(function (x) { return x.id === ecran().id; })[0];
+    var v = t.quantites[q.id] || { valeur: null, manuel: false };
+    var auto = q.type === 'surface' ? 'Total des parcelles cochées' : q.type === 'duree' ? 'Durée calculée' : null;
+    var h = entete('Quantité ' + q.unite);
+    h += '<div class="m-quantite"><button class="m-bouton m-plusmoins" data-a="pas" data-sens="-1" aria-label="Moins">−</button>' +
+      '<input class="m-input m-input-grand" id="q-valeur" inputmode="decimal" value="' + esc(v.valeur == null ? '' : nbLibre(v.valeur)) + '" data-champ="quantite" aria-label="Quantité en ' + esc(q.unite) + '">' +
+      '<button class="m-bouton m-plusmoins" data-a="pas" data-sens="1" aria-label="Plus">+</button></div>';
+    h += '<p class="m-unite">' + esc(q.unite) + (q.obligatoire ? ' · obligatoire' : '') + '</p>';
+    if (auto) h += '<p class="m-doux">' + esc(auto) + (v.manuel ? ' : vous avez tapé une valeur.' : ' : rempli tout seul.') + '</p>' + (v.manuel ? '<button class="m-bouton" data-a="auto">Revenir au calcul automatique</button>' : '');
+    h += '<div class="m-bas"><button class="m-bouton m-bouton-jaune" data-a="retour">OK</button></div>';
+    return h;
+  };
+  vues.option = function () {
+    var o = outil(t.outil_id); var l = o.listes.filter(function (x) { return x.id === ecran().id; })[0];
+    var h = entete(l.libelle) + '<div class="m-liste m-liste-grosse">';
+    l.valeurs.forEach(function (v) { h += '<button class="m-choix' + (t.options[l.id] === v.id ? ' m-actif' : '') + '" data-a="choisir_option" data-id="' + v.id + '">' + esc(v.libelle) + '</button>'; });
+    if (!l.obligatoire) h += '<button class="m-choix" data-a="choisir_option" data-id="">Aucune</button>';
+    return h + '</div>';
+  };
+  vues.parcelles = function () {
+    var liste = parcellesDuClient(t); var filtre = ecran().filtre || '';
+    var cultures = [];
+    liste.forEach(function (p) { if (p.culture && cultures.indexOf(p.culture) < 0) cultures.push(p.culture); });
+    cultures.sort(function (a, b) { return a.localeCompare(b, 'fr'); });
+    var coche = {}; t.parcelles.forEach(function (p) { coche[p.id ? 'p' + p.id : 'u' + p.uuid] = true; });
+    var h = entete('Parcelles');
+    if (cultures.length) {
+      h += '<div class="m-filtres">' + [''].concat(cultures).map(function (c) { return '<button class="m-filtre' + (filtre === c ? ' m-actif' : '') + '" data-a="filtre" data-val="' + esc(c) + '">' + (c ? esc(c) : 'Tout') + '</button>'; }).join('') + '</div>';
+    }
+    var visibles = liste.filter(function (p) { return !filtre || p.culture === filtre; });
+    if (!liste.length) h += '<p class="m-doux">Aucune parcelle.</p>';
+    h += '<div class="m-liste">' + visibles.map(function (p) {
+      return '<label class="m-coche"><input type="checkbox" data-a="cocher_parcelle" data-cle="' + esc(p.cle) + '"' + (coche[p.cle] ? ' checked' : '') + '>' +
+        '<span>' + esc(p.nom) + (p.nouveau ? ' <span class="m-nouveau">nouveau</span>' : '') + '<span class="m-sous">' + (p.culture ? esc(p.culture) + ' · ' : '') + nb(p.surface_ha) + ' ha</span></span></label>';
+    }).join('') + '</div>';
+    h += '<button class="m-bouton m-ajout" data-a="nouvelle_parcelle">+ Nouvelle parcelle</button>';
+    var ha = hectares(t);
+    h += '<div class="m-bas m-total"><strong>' + (t.parcelles.length ? t.parcelles.length + (t.parcelles.length > 1 ? ' parcelles · ' : ' parcelle · ') + nb(ha) + ' ha' : 'Aucune parcelle') + '</strong><button class="m-bouton m-bouton-jaune" data-a="retour">OK</button></div>';
+    return h;
+  };
+  vues.nouvelle_parcelle = function () {
+    return entete('Nouvelle parcelle') + '<p class="m-doux">Pour ' + esc((clientDe(t) || {}).nom || '') + '. Le bureau la vérifiera.</p>' +
+      '<label class="m-etiquette">Nom <span class="m-rouge">*</span><input class="m-input" id="np-nom" maxlength="100" autocomplete="off"></label>' +
+      '<label class="m-etiquette">Surface en ha <span class="m-rouge">*</span><input class="m-input" id="np-surface" inputmode="decimal" autocomplete="off"></label>' +
+      '<div class="m-bas"><button class="m-bouton m-bouton-jaune" data-a="creer_parcelle">Créer et cocher</button></div>';
+  };
+  vues.produits = function () {
+    var h = entete('Produits');
+    if (!L.produits.length) h += '<p class="m-doux">Aucun produit.</p>';
+    h += '<div class="m-liste m-liste-grosse">' + L.produits.map(function (c) {
+      var n = t.produits.filter(function (p) { return c.produits.some(function (x) { return x.id === p.produit_id; }); }).length;
+      return '<button class="m-choix m-categorie" style="border-left-color:' + esc(c.couleur || '#B9BAB3') + '" data-a="categorie" data-id="' + c.id + '">' + esc(c.nom) + (n ? ' <span class="m-pastille m-pastille-verte">' + n + '</span>' : '') + '</button>';
+    }).join('') + '</div>';
+    h += '<div class="m-bas m-total"><strong>' + (t.produits.length ? t.produits.length + ' produit' + (t.produits.length > 1 ? 's' : '') : 'Aucun produit') + '</strong><button class="m-bouton m-bouton-jaune" data-a="retour">OK</button></div>';
+    return h;
+  };
+  vues.produits_cat = function () {
+    var c = L.produits.filter(function (x) { return x.id === ecran().id; })[0];
+    var ha = hectares(t);
+    var h = entete(c.nom) + '<div class="m-liste">';
+    c.produits.forEach(function (p) {
+      var choisi = t.produits.filter(function (x) { return x.produit_id === p.id; })[0];
+      h += '<div class="m-produit"><label class="m-coche"><input type="checkbox" data-a="cocher_produit" data-id="' + p.id + '"' + (choisi ? ' checked' : '') + '><span>' + esc(p.nom) + '</span></label>';
+      if (choisi) {
+        if (!p.sans_dosage && ha > 0) {
+          h += '<label class="m-etiquette">Dose (' + esc(p.unite_dosage) + ')<input class="m-input" inputmode="decimal" value="' + esc(choisi.dose == null ? '' : nbLibre(choisi.dose)) + '" data-champ="dose" data-id="' + p.id + '"></label>';
+          h += '<p class="m-calcul">' + (choisi.dose != null ? nbLibre(choisi.dose) + ' ' + esc(p.unite_dosage) + ' × ' + nb(ha) + ' ha = ' : '') + '</p>';
+        }
+        var unite = String(p.unite_dosage || '').replace(/\/ha$/, '') || p.unite_stock;
+        if (p.sans_dosage) unite = p.unite_stock;
+        h += '<label class="m-etiquette">' + (ha > 0 && !p.sans_dosage ? 'Total' : 'Quantité totale') + ' (' + esc(unite) + ')<input class="m-input" inputmode="decimal" value="' + esc(choisi.total == null ? '' : nbLibre(choisi.total)) + '" data-champ="total" data-id="' + p.id + '"></label>';
+      }
+      h += '</div>';
+    });
+    h += '</div><div class="m-bas m-total"><strong>' + t.produits.length + ' produit' + (t.produits.length > 1 ? 's' : '') + '</strong><button class="m-bouton m-bouton-jaune" data-a="retour">OK</button></div>';
+    return h;
+  };
+  vues.remarque = function () {
+    return entete('Remarque') + '<textarea class="m-input m-texte" rows="6" data-champ="remarque" placeholder="Ce que le bureau doit savoir… (le micro du clavier peut dicter)">' + esc(t.remarque) + '</textarea>' +
+      '<div class="m-bas"><button class="m-bouton m-bouton-jaune" data-a="retour">OK</button></div>';
+  };
+  vues.photos = function () {
+    var h = entete('Photos') + '<div class="m-photos" id="m-photos">' + t.photos.map(function (id) {
+      return '<div class="m-photo" data-photo="' + esc(id) + '"><button class="m-photo-x" data-a="retirer_photo" data-id="' + esc(id) + '" aria-label="Retirer la photo">×</button></div>';
+    }).join('') + '</div>';
+    if (t.photos.length < PHOTOS_MAX) h += '<label class="m-bouton m-bouton-jaune m-photo-prendre">Prendre une photo<input type="file" accept="image/*" capture="environment" data-champ="photo" hidden></label>';
+    else h += '<p class="m-doux">5 photos au maximum.</p>';
+    h += '<div class="m-bas"><button class="m-bouton" data-a="retour">OK</button></div>';
+    setTimeout(miniatures, 0);
+    return h;
+  };
+  function miniatures() {
+    document.querySelectorAll('[data-photo]').forEach(function (el) {
+      lire('photos', el.getAttribute('data-photo')).then(function (p) {
+        if (p) el.style.backgroundImage = 'url(' + URL.createObjectURL(p.blob) + ')';
+      });
+    });
+  }
+
+  vues.encours = function () {
+    var verts = elements.filter(function (e) { return e.etat === 'en_cours' && !manques(e).length; });
+    var h = entete('En cours') + bandeauMessage();
+    if (!enLigne) h += '<p class="m-horsreseau">Hors réseau : les envois partiront au retour du réseau.</p>';
+    if (verts.length > 1) h += '<button class="m-bouton m-bouton-jaune m-tous" data-a="envoyer_verts">Envoyer tous les verts (' + verts.length + ')</button>';
+    if (!elements.length) h += '<p class="m-doux">Rien en cours.</p>';
+    elements.forEach(function (e) {
+      var m = manques(e); var c = clientDe(e); var o = outil(e.outil_id);
+      var attente = e.etat !== 'en_cours';
+      h += '<article class="m-carte ' + (attente ? 'm-carte-attente' : m.length ? 'm-carte-rouge' : 'm-carte-verte') + '">' +
+        '<button class="m-carte-corps" data-a="ouvrir_element" data-id="' + esc(e.uuid) + '"' + (attente ? ' disabled' : '') + '>' +
+        '<span class="m-carte-type">Travail</span><strong>' + esc(c ? c.nom : 'Client ?') + '</strong><span>' + esc(o ? o.nom : 'Outil ?') + '</span>' +
+        '<span class="m-sous">' + esc(jourTexte(e.date)) + ' · ' + esc(e.debut || '?') + ' → ' + esc(e.fin || '?') + '</span>' +
+        (attente ? '<span class="m-attente">⏱ partira au retour du réseau</span>' : m.length ? '<span class="m-manque">Manque : ' + esc(m.join(', ')) + '</span>' : '<span class="m-pret">Prêt</span>') +
+        (e.erreur ? '<span class="m-manque">' + esc(e.erreur) + '</span>' : '') + '</button>' +
+        '<div class="m-carte-actions">' +
+        (!attente && !m.length ? '<button class="m-bouton m-bouton-jaune" data-a="envoyer" data-id="' + esc(e.uuid) + '">Envoyer</button>' : '') +
+        (e.etat !== 'photos' ? '<button class="m-bouton m-petit" data-a="supprimer" data-id="' + esc(e.uuid) + '">Supprimer</button>' : '') +
+        '</div></article>';
+    });
+    // Envoyés ces 7 derniers jours : la liste du serveur, sinon celle gardée sur le téléphone.
+    var env = (L && L.envoyes && L.envoyes.length) ? L.envoyes.map(function (x) { return { client: x.client, outil: x.outil, date: (x.date_debut || '').slice(0, 10), debut: (x.date_debut || '').slice(11, 16), fin: (x.date_fin || '').slice(11, 16), statut: x.statut }; })
+      : envoyesLocaux.map(function (x) { return x.resume; });
+    h += '<h2 class="m-titre">Envoyés ces 7 derniers jours</h2>';
+    h += env.length ? '<ul class="m-envoyes">' + env.map(function (x) {
+      return '<li><strong>' + esc(x.client) + '</strong> · ' + esc(x.outil) + '<span class="m-sous">' + esc(dateFr(x.date)) + ' · ' + esc(x.debut) + ' → ' + esc(x.fin) + (x.statut === 'valide' ? ' · validé' : '') + '</span></li>';
+    }).join('') + '</ul>' : '<p class="m-doux">Rien cette semaine.</p>';
+    return h;
+  };
+
+  function afficher() {
+    var e = ecran();
+    if (!L && e.nom !== 'accueil' && e.nom !== 'encours') { pile = [{ nom: 'accueil' }]; }
+    var actif = document.activeElement; var focusChamp = actif && actif.getAttribute && actif.getAttribute('data-champ');
+    racine.innerHTML = vues[ecran().nom]();
+    if (focusChamp === 'recherche') { var r = racine.querySelector('[data-champ="recherche"]'); if (r) { r.focus(); r.setSelectionRange(r.value.length, r.value.length); } }
+  }
+
+  /* ================= Actions ================= */
+  function editer(e) {
+    t = JSON.parse(JSON.stringify(e)); tAvant = JSON.stringify(t);
+    ouvrir('travail', { existant: elements.some(function (x) { return x.uuid === e.uuid; }) });
+  }
+  function choisirClient(cle) {
+    var c = clientsTous().filter(function (x) { return x.cle === cle; })[0];
+    if (!c) return;
+    var change = (t.client_id || null) !== c.id || (t.client_uuid || null) !== c.uuid;
+    if (change && t.parcelles.length && !window.confirm('Changer de client ? Les parcelles cochées seront décochées.')) return;
+    if (change) { t.parcelles = []; t.options = {}; }
+    t.client_id = c.id; t.client_uuid = c.uuid;
+    optionsParDefaut(t);
+    retour();
+  }
+  function choisirOutil(id) {
+    if (t.outil_id !== id) {
+      var rempli = Object.keys(t.quantites).some(function (k) { return t.quantites[k].manuel && t.quantites[k].valeur != null; }) || Object.keys(t.options).length;
+      if (rempli && !window.confirm('Changer d\'outil ? Les quantités et options seront vidées.')) return;
+      t.quantites = {}; t.options = {}; t.outil_id = id; optionsParDefaut(t);
+    }
+    retour();
+  }
+
+  racine.addEventListener('click', function (ev) {
+    var b = ev.target.closest('[data-a]');
+    if (!b || b.disabled) return;
+    var a = b.getAttribute('data-a'); var id = b.getAttribute('data-id');
+    if (b.tagName === 'INPUT' && b.type === 'checkbox') { /* géré par change */ return; }
+    switch (a) {
+      case 'retour': retour(); break;
+      case 'volet': ecran().volet = true; afficher(); break;
+      case 'fermer_volet': ecran().volet = false; afficher(); break;
+      case 'deconnecter':
+        if (elements.length && !window.confirm('Des travaux sont encore sur ce téléphone. Se déconnecter quand même ? Ils resteront gardés pour la prochaine connexion.')) return;
+        document.getElementById('form-deconnexion').submit(); break;
+      case 'nouveau_travail':
+        if (!L) { window.alert('Les listes ne sont pas encore sur le téléphone. Connectez-vous une fois au réseau.'); return; }
+        ecran().volet = false; t = nouveauTravail(); tAvant = JSON.stringify(t); ouvrir('travail', { existant: false }); break;
+      case 'encours': ouvrir('encours'); break;
+      case 'heures': case 'client': case 'tracteur': case 'outil': case 'produits': case 'remarque': case 'photos':
+        ouvrir(a); break;
+      case 'parcelles':
+        if (!t.client_id && !t.client_uuid) { window.alert('Choisir d\'abord le client.'); return; }
+        ouvrir('parcelles'); break;
+      case 'quantite': case 'option': ouvrir(a, { id: +id }); break;
+      case 'categorie': ouvrir('produits_cat', { id: +id }); break;
+      case 'date': t.date = b.getAttribute('data-val'); afficher(); break;
+      case 'decaler': {
+        var ch = b.getAttribute('data-champ');
+        t[ch] = decalerHeure(t[ch] || heureArrondie(new Date()), +b.getAttribute('data-min')); afficher(); break;
+      }
+      case 'maintenant': t[b.getAttribute('data-champ')] = heureArrondie(new Date()); afficher(); break;
+      case 'arret': { var k = b.getAttribute('data-k'); t.arrets[k] = Math.max(0, t.arrets[k] + (+b.getAttribute('data-min'))); afficher(); break; }
+      case 'choisir_client': choisirClient(b.getAttribute('data-cle')); break;
+      case 'nouveau_client': ouvrir('nouveau_client'); setTimeout(function () { var i = document.getElementById('nc-nom'); if (i) i.focus(); }, 50); break;
+      case 'creer_client': {
+        var nom = document.getElementById('nc-nom').value.trim();
+        if (!nom) { window.alert('Le nom est obligatoire.'); return; }
+        var n = { sorte: 'client', uuid: uuid(), donnees: { nom: nom, localite: document.getElementById('nc-localite').value.trim() } };
+        nouveaux.push(n); ecrire('cle', nouveaux, 'nouveaux');
+        if (t.parcelles.length) t.parcelles = [];
+        t.client_id = null; t.client_uuid = n.uuid; t.options = {};
+        pile.splice(pile.length - 1, 1); history.back(); break;   // revient au formulaire
+      }
+      case 'choisir_tracteur': {
+        t.tracteur_id = id ? +id : null;
+        var tr = tracteur(t.tracteur_id);
+        if (tr && tr.outil_habituel_id && !t.outil_id && outil(tr.outil_habituel_id)) { t.outil_id = tr.outil_habituel_id; optionsParDefaut(t); }
+        retour(); break;
+      }
+      case 'choisir_outil': choisirOutil(+id); break;
+      case 'pas': {
+        var o = outil(t.outil_id); var q = o.quantites.filter(function (x) { return x.id === ecran().id; })[0];
+        var v = t.quantites[q.id] || (t.quantites[q.id] = { valeur: null, manuel: false });
+        v.valeur = Math.max(0, arrondi2((v.valeur || 0) + (+b.getAttribute('data-sens')) * (q.pas || 1))); v.manuel = true; afficher(); break;
+      }
+      case 'auto': { t.quantites[ecran().id].manuel = false; afficher(); break; }
+      case 'choisir_option': { if (id) t.options[ecran().id] = +id; else delete t.options[ecran().id]; retour(); break; }
+      case 'filtre': ecran().filtre = b.getAttribute('data-val'); afficher(); break;
+      case 'nouvelle_parcelle': ouvrir('nouvelle_parcelle'); setTimeout(function () { var i = document.getElementById('np-nom'); if (i) i.focus(); }, 50); break;
+      case 'creer_parcelle': {
+        var pn = document.getElementById('np-nom').value.trim(); var ps = lireNombre(document.getElementById('np-surface').value);
+        if (!pn || !(ps > 0)) { window.alert('Le nom et la surface (plus grande que 0) sont obligatoires.'); return; }
+        var np = { sorte: 'parcelle', uuid: uuid(), donnees: { client_id: t.client_id, client_uuid: t.client_uuid, nom: pn, surface_ha: ps } };
+        nouveaux.push(np); ecrire('cle', nouveaux, 'nouveaux');
+        t.parcelles.push({ id: null, uuid: np.uuid, nom: pn, surface_ha: ps, culture: null });
+        retour(); break;   // revient à la liste des parcelles, la nouvelle est cochée
+      }
+      case 'retirer_photo':
+        if (!window.confirm('Retirer cette photo ?')) return;
+        t.photos = t.photos.filter(function (x) { return x !== id; });
+        effacer('photos', id); afficher(); break;
+      case 'valider': {
+        recalculer(t); t.erreur = null; t.etat = 'en_cours';
+        ecrire('elements', JSON.parse(JSON.stringify(t))).then(rechargerElements).then(function () {
+          var m = manques(t);
+          message = m.length ? { type: 'erreur', texte: 'Rangé dans En cours. Manque : ' + m.join(', ') + '.' } : { type: 'ok', texte: 'Rangé dans En cours. Prêt à envoyer.' };
+          t = null; tAvant = '';
+          pile = [{ nom: 'accueil' }, { nom: 'encours' }];
+          history.replaceState({ n: 2 }, ''); afficher(); window.scrollTo(0, 0);
+        });
+        break;
+      }
+      case 'ouvrir_element': { var e = elements.filter(function (x) { return x.uuid === id; })[0]; if (e) editer(e); break; }
+      case 'envoyer': case 'envoyer_verts': {
+        var liste = a === 'envoyer' ? elements.filter(function (x) { return x.uuid === id; }) : elements.filter(function (x) { return x.etat === 'en_cours' && !manques(x).length; });
+        Promise.all(liste.map(function (x) { x.etat = 'a_envoyer'; x.erreur = null; return ecrire('elements', x); })).then(function () {
+          if (!navigator.onLine) message = { type: 'ok', texte: 'Pas de réseau : ' + (liste.length > 1 ? 'ils partiront' : 'il partira') + ' tout seul au retour du réseau.' };
+          afficher(); return toutEnvoyer();
+        }).then(function () {
+          var restent = elements.filter(function (x) { return liste.some(function (y) { return y.uuid === x.uuid; }); });
+          if (!restent.length) { message = { type: 'ok', texte: liste.length > 1 ? 'Envoyés au bureau.' : 'Envoyé au bureau.' }; afficher(); }
+        });
+        break;
+      }
+      case 'supprimer': {
+        if (!window.confirm('Supprimer ce travail ? Il n\'a pas encore quitté le téléphone.')) return;
+        var s = elements.filter(function (x) { return x.uuid === id; })[0];
+        Promise.all((s ? s.photos : []).map(function (p) { return effacer('photos', p); }))
+          .then(function () { return effacer('elements', id); }).then(rechargerElements).then(afficher);
+        break;
+      }
+    }
+  });
+
+  racine.addEventListener('change', function (ev) {
+    var el = ev.target; var a = el.getAttribute('data-a'); var ch = el.getAttribute('data-champ');
+    if (a === 'cocher_parcelle') {
+      var p = parcellesDuClient(t).filter(function (x) { return x.cle === el.getAttribute('data-cle'); })[0];
+      if (!p) return;
+      t.parcelles = t.parcelles.filter(function (x) { return (x.id ? 'p' + x.id : 'u' + x.uuid) !== p.cle; });
+      if (el.checked) t.parcelles.push({ id: p.id, uuid: p.uuid, nom: p.nom, surface_ha: p.surface_ha, culture: p.culture });
+      recalculer(t); afficher(); return;
+    }
+    if (a === 'cocher_produit') {
+      var pid = +el.getAttribute('data-id'); var info = produitInfo(pid);
+      t.produits = t.produits.filter(function (x) { return x.produit_id !== pid; });
+      if (el.checked && info) t.produits.push({ produit_id: pid, nom: info.nom, unite_dosage: info.unite_dosage, sans_dosage: info.sans_dosage, dose: null, total: null, total_manuel: false });
+      afficher(); return;
+    }
+    if (ch === 'date' && el.value) { t.date = el.value; afficher(); return; }
+    if (ch === 'debut' || ch === 'fin') { t[ch] = el.value; afficher(); return; }
+    if (ch === 'fin_lendemain') { t.fin_lendemain = el.checked; afficher(); return; }
+    if (ch === 'photo' && el.files && el.files[0]) {
+      reduirePhoto(el.files[0]).then(function (blob) {
+        var pid2 = uuid();
+        return ecrire('photos', { uuid: pid2, element: t.uuid, blob: blob }).then(function () { t.photos.push(pid2); afficher(); });
+      });
+    }
+  });
+
+  // Garde ouverts les volets Arrêts et Compteur quand l'écran se redessine.
+  racine.addEventListener('toggle', function (ev) {
+    var d = ev.target; if (d.getAttribute && d.getAttribute('data-details')) ecran()[d.getAttribute('data-details')] = d.open;
+  }, true);
+
+  racine.addEventListener('input', function (ev) {
+    var el = ev.target; var ch = el.getAttribute('data-champ');
+    if (ch === 'recherche') { ecran().q = el.value; afficher(); return; }
+    if (ch === 'compteur_debut' || ch === 'compteur_fin') { t[ch] = el.value; return; }
+    if (ch === 'remarque') { t.remarque = el.value.slice(0, 5000); return; }
+    if (ch === 'quantite') {
+      var v = t.quantites[ecran().id] || (t.quantites[ecran().id] = {});
+      v.valeur = lireNombre(el.value); v.manuel = true; return;
+    }
+    if (ch === 'dose' || ch === 'total') {
+      var p = t.produits.filter(function (x) { return x.produit_id === +el.getAttribute('data-id'); })[0];
+      if (!p) return;
+      if (ch === 'dose') { p.dose = lireNombre(el.value); p.total_manuel = false; recalculer(t); var c = el.closest('.m-produit'); var tot = c && c.querySelector('[data-champ="total"]'); if (tot) tot.value = p.total == null ? '' : nbLibre(p.total); var calc = c && c.querySelector('.m-calcul'); if (calc) calc.textContent = p.dose != null ? nbLibre(p.dose) + ' ' + p.unite_dosage + ' × ' + nb(hectares(t)) + ' ha =' : ''; }
+      else { p.total = lireNombre(el.value); p.total_manuel = true; }
+    }
+  });
+
+  /* ================= Réseau ================= */
+  function majReseau(etat) {
+    var avant = enLigne; enLigne = etat;
+    if (avant !== enLigne && pile.length && (ecran().nom === 'accueil' || ecran().nom === 'encours')) afficher();
+  }
+  window.addEventListener('online', function () { majReseau(true); chargerListes().then(toutEnvoyer); });
+  window.addEventListener('offline', function () { majReseau(false); });
+  setInterval(function () { if (navigator.onLine) toutEnvoyer(); }, 60000);
+
+  /* ================= Démarrage ================= */
+  if ('serviceWorker' in navigator && racine.getAttribute('data-sw')) {
+    navigator.serviceWorker.register(racine.getAttribute('data-sw')).then(function () { return navigator.serviceWorker.ready; }).then(function (reg) {
+      var urls = [location.href];
+      document.querySelectorAll('link[rel="stylesheet"], link[rel="manifest"], link[rel="icon"], script[src]').forEach(function (el) { urls.push(el.href || el.src); });
+      if (reg.active) reg.active.postMessage({ garder: urls });
+    }).catch(function () {});
+  }
+  ouvrirDb()
+    .then(function () { return Promise.all([lire('cle', 'listes'), lire('cle', 'nouveaux'), lire('cle', 'envoyes')]); })
+    .then(function (r) { L = r[0] || null; nouveaux = r[1] || []; envoyesLocaux = r[2] || []; return rechargerElements(); })
+    .then(function () {
+      pile = [{ nom: 'accueil' }]; history.replaceState({ n: 1 }, ''); afficher();
+      return chargerListes().then(function () { afficher(); return toutEnvoyer(); });
+    })
+    .catch(function (err) {
+      racine.innerHTML = '<p class="m-message m-message-erreur">Le téléphone refuse de garder les données de MIA (' + esc(err && err.message) + '). Ouvrez MIA dans le navigateur normal, pas en navigation privée.</p>';
+    });
+})();

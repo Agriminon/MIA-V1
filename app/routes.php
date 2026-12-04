@@ -47,4 +47,11 @@ return [
 
     // MIA Mobile
     'mobile'      => 'mobile/accueil.php',
+
+    // API du téléphone (fiche 7)
+    'api-listes'    => 'api/listes.php',
+    'api-elements'  => 'api/elements.php',
+    'api-photos'    => 'api/photos.php',
+    'api-clients'   => 'api/clients.php',
+    'api-parcelles' => 'api/parcelles.php',
 ];

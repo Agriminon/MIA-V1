@@ -224,7 +224,7 @@ function chercher_clients(string $q, string $filtre = 'actifs', string $tri = 'n
            (SELECT COALESCE(SUM(pa.surface_ha), 0) FROM parcelles pa WHERE pa.client_id = c.id AND pa.archive_le IS NULL) AS ha_parcelles'
         : 'NULL AS nb_parcelles, NULL AS ha_parcelles';
     $colTravail = $avecTravaux
-        ? '(SELECT MAX(t.debut) FROM travaux t WHERE t.client_id = c.id AND t.archive_le IS NULL) AS dernier_travail'
+        ? '(SELECT MAX(t.date_debut) FROM travaux t WHERE t.client_id = c.id AND t.archive_le IS NULL) AS dernier_travail'
         : 'NULL AS dernier_travail';
     $tris = ['nom' => 'c.nom', 'localite' => 'c.localite', 'telephone' => 'c.telephone', 'type_tva' => 'tt.libelle', 'parcelles' => 'ha_parcelles', 'dernier_travail' => 'dernier_travail'];
     $ordre = ($tris[$tri] ?? 'c.nom') . ($sens === 'desc' ? ' DESC' : ' ASC') . ', c.nom ASC';

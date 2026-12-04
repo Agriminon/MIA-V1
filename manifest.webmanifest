@@ -1,0 +1,11 @@
+{
+  "name": "MIA Mobile",
+  "short_name": "MIA",
+  "start_url": "index.php?p=mobile",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#2B2C28",
+  "theme_color": "#2B2C28",
+  "lang": "fr",
+  "icons": [{ "src": "assets/icone.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

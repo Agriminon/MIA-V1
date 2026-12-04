@@ -50,7 +50,7 @@ Elles viennent des fiches de fonctions :
 | 4 | Outils | ✅ |
 | 5 | Produits | ✅ |
 | 6 | Comptes et droits | ✅ |
-| 7 | Appli chauffeur : travail | à faire |
+| 7 | Appli chauffeur : travail | ✅ |
 | 8 | Travaux à valider | à faire |
 | 9 | Prix et lignes à facturer | à faire |
 | 10 | Relevé d'heures | à faire |
