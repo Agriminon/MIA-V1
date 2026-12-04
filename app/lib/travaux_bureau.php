@@ -331,6 +331,7 @@ function enregistrer_travail(array $d, ?int $id): array
             inserer('travaux_produits', ['travail_id' => $id, 'produit_id' => $pr['id'], 'dose' => $p['dose'], 'unite_dosage' => $pr['unite_dosage'], 'total' => $total]);
         }
 
+        calculer_lignes($id);   // fiche 9 : recalcul (les prix changés à la main sont gardés)
         if ($avant) noter_changements_travail($id, $resumeAvant, resume_travail($id));
         return ['id' => $id, 'messages' => $messages];
     });
@@ -357,11 +358,8 @@ function valider_travail(int $id): array
 {
     $m = manques_validation($id);
     if ($m) return $m;
-    $t = travail($id);
-    $outil = $t['outil_id'] ? outil((int)$t['outil_id']) : null;
-    $aQuantite = (bool)valeur('SELECT COUNT(*) FROM travaux_quantites WHERE travail_id = ? AND valeur > 0', [$id]);
-    // Fiche 9 calculera les lignes à facturer ; en attendant : un travail avec quantité sur un outil facturable est « à facturer ».
-    $statut = $outil && !$outil['stats_seulement'] && $aQuantite ? 'a_facturer' : 'non_facturable';
+    // Fiche 9 : « À facturer » s'il y a au moins une ligne, sinon « Non facturable ».
+    $statut = valeur('SELECT COUNT(*) FROM travaux_lignes WHERE travail_id = ?', [$id]) ? 'a_facturer' : 'non_facturable';
     requete("UPDATE travaux SET statut = 'valide', valide_par = ?, valide_le = NOW(), statut_facturation = ?, version = version + 1 WHERE id = ?", [moi_id(), $statut, $id]);
     noter_historique('travail', $id, 'validation', null, null, STATUTS_FACTURATION[$statut]);
     return [];
@@ -396,8 +394,8 @@ function dupliquer_travail(int $id): int
         $copie = array_intersect_key($t, array_flip(['ouvrier_id', 'client_id', 'client_facture_id', 'tracteur_id', 'outil_id', 'date_debut', 'date_fin',
             'pause_min', 'panne_min', 'attente_min', 'deplacement_min', 'entretien_min', 'duree_min', 'remarque']));
         $nouveau = inserer('travaux', $copie + ['statut' => 'a_valider', 'source' => 'bureau', 'cree_par' => moi_id(), 'cree_le' => date('Y-m-d H:i:s')]);
-        foreach (['travaux_quantites', 'travaux_options', 'travaux_parcelles', 'travaux_produits'] as $table) {
-            foreach (lignes("SELECT * FROM $table WHERE travail_id = ?", [$id]) as $l) inserer($table, ['travail_id' => $nouveau] + $l);
+        foreach (['travaux_quantites', 'travaux_options', 'travaux_parcelles', 'travaux_produits', 'travaux_lignes'] as $table) {
+            foreach (lignes("SELECT * FROM $table WHERE travail_id = ?", [$id]) as $l) { unset($l['id']); inserer($table, ['travail_id' => $nouveau] + $l); }
         }
         noter_historique('travail', $nouveau, 'creation', null, null, 'copie du travail n° ' . $id);
         return $nouveau;

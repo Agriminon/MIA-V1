@@ -325,3 +325,18 @@ body.mobile button { font-family: inherit; }
 .photos-travail img { width: 120px; height: 120px; object-fit: cover; border-radius: 10px; border: 1px solid var(--bord-fort); }
 .avertissement.manques { border-color: var(--rouge); background: #FDE8E9; }
 .tableau-formulaire td.nombre input { max-width: 140px; margin-left: auto; display: block; }
+
+/* Fiche 9 : lignes à facturer */
+.tableau-lignes td { vertical-align: middle; }
+.tableau-lignes tfoot td { border-top: 0; padding: 4px 8px; }
+.tableau-lignes tfoot tr:first-child td { border-top: 2px solid var(--bord-fort); padding-top: 10px; }
+.tableau-lignes input[name$="[description]"] { min-width: 220px; }
+.prix-cellule { display: inline-flex; align-items: center; gap: 6px; justify-content: flex-end; }
+.info { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 10px; border: 1px solid var(--texte-doux); color: var(--texte-doux); font-size: 12px; font-weight: 700; font-style: italic; cursor: help; flex: none; }
+.modifie { font-weight: 700; }
+input.modifie, select.modifie { border-color: var(--texte) !important; }
+.colonne-discrete { color: var(--texte-doux); }
+.colonne-discrete input { max-width: 80px !important; }
+.etiquette-orange { background: var(--orange); color: var(--texte); }
+.ligne-alerte td { background: #FFF6DC; }
+.petit-lien { font-size: 13px; text-decoration: underline; width: auto; }

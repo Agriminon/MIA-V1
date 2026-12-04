@@ -1,5 +1,6 @@
 <?php
 require_once MIA_RACINE . '/app/lib/travaux_bureau.php';
+require_once MIA_RACINE . '/app/lib/facturation.php';
 $id = $t ? (int)$t['id'] : 0;
 $val = fn($k) => $t[$k] ?? null;
 $dt = fn($k) => $t && $t[$k] ? date('Y-m-d\TH:i', strtotime($t[$k])) : '';
@@ -82,7 +83,6 @@ $haCoches = array_sum(array_map(fn($p) => (float)$p['surface_ha'], $parcellesCoc
         <?php if ($t && $t['client_id']): ?><p class="aide">
           <?= $t['client_nouveau'] ? etiquette('nouveau') . ' <a href="' . e(url('client', ['id' => $t['client_id']])) . '" target="_blank" rel="noopener">Vérifier ce client</a> (s\'ouvre à côté) · ' : '' ?>
           À facturer à : <strong><?= e($t['client_facture_nom'] ?: $t['client_nom']) ?></strong>
-          <input type="hidden" name="client_facture_id" value="<?= (int)$t['client_facture_id'] ?: '' ?>">
         </p><?php endif; ?>
       </div>
       <div class="champ"><label for="tracteur_id">Tracteur</label>
@@ -177,18 +177,75 @@ $haCoches = array_sum(array_map(fn($p) => (float)$p['surface_ha'], $parcellesCoc
       <div class="champ"><label for="compteur_fin">Compteur fin (h)</label><input id="compteur_fin" name="compteur_fin" inputmode="decimal" value="<?= $val('compteur_fin') !== null ? e(nombre_fr($val('compteur_fin'), 1)) : '' ?>"></div>
     </div>
   </section>
+
+  <?php if ($t && $voitPrix): $tot = totaux_lignes($lignes); $codes = tva_codes(); $editPrix = $peutPrix && $modifiable; ?>
+  <section class="carte">
+    <h2>Facturation</h2>
+    <div class="grille-champs">
+      <div>
+        <?= rendre('partiels/choix_client', ['nom' => 'client_facture_id', 'libelle' => 'Client à facturer', 'id_valeur' => $t['client_facture_id'] ?: $t['client_id'], 'texte_valeur' => $t['client_facture_nom'] ?: $t['client_nom'], 'erreur' => null]) ?>
+        <p class="aide">Repris de la fiche du client. Les prix spéciaux et la TVA suivent le client à facturer.</p>
+      </div>
+      <div class="champ"><span class="etiquette-champ">Statut</span><span><?= $t['statut_facturation'] ? e(STATUTS_FACTURATION[$t['statut_facturation']]) : '<span class="doux">fixé à la validation</span>' ?></span></div>
+    </div>
+    <div class="tableau-boite"><table class="tableau tableau-formulaire tableau-lignes">
+      <thead><tr><th>Description</th><th class="nombre">Quantité</th><th>Unité</th><th class="nombre">Prix HT</th><th class="nombre colonne-discrete">Remise %</th><th class="nombre">Total HT</th><th>TVA</th><?php if ($editPrix): ?><th></th><?php endif; ?></tr></thead>
+      <tbody>
+      <?php if (!$lignes): ?><tr><td colspan="8" class="doux">Aucune ligne : pas de quantité à facturer ni de produit facturé.</td></tr><?php endif; ?>
+      <?php foreach ($lignes as $l): $n = 'lignes[' . (int)$l['id'] . ']'; $libre = $l['origine'] === 'libre'; ?>
+        <tr<?= $l['prix_manquant'] ? ' class="ligne-alerte"' : '' ?>>
+          <td><?php if ($libre && $editPrix): ?><input name="<?= $n ?>[description]" value="<?= e($l['description']) ?>" aria-label="Description"><?php else: ?><?= e($l['description']) ?><?php endif; ?>
+            <?= $l['prix_manquant'] ? ' <span class="etiquette etiquette-orange">Prix manquant</span>' : '' ?></td>
+          <td class="nombre"><?php if ($libre && $editPrix): ?><input name="<?= $n ?>[quantite]" inputmode="decimal" value="<?= e(nombre_fr($l['quantite'])) ?>" aria-label="Quantité"><?php else: ?><?= e(nombre_fr($l['quantite'])) ?><?php endif; ?></td>
+          <td><?php if ($libre && $editPrix): ?><input name="<?= $n ?>[unite]" list="liste-unites" value="<?= e($l['unite']) ?>" aria-label="Unité"><?php else: ?><?= e($l['unite']) ?><?php endif; ?></td>
+          <td class="nombre"><span class="prix-cellule">
+            <?php if ($l['detail_calcul']): ?><span class="info" tabindex="0" title="<?= e($l['detail_calcul']) ?>" aria-label="Détail : <?= e($l['detail_calcul']) ?>">i</span><?php endif; ?>
+            <?php if ($l['prix_modifie'] && $l['prix_calcule'] !== null): ?><s class="doux"><?= e(montant((float)$l['prix_calcule'])) ?></s><?php endif; ?>
+            <?php if ($editPrix): ?><input name="<?= $n ?>[prix]" inputmode="decimal" value="<?= e(nombre_fr($l['prix_unitaire'], (float)$l['prix_unitaire'] == round((float)$l['prix_unitaire'], 2) ? 2 : 4)) ?>" aria-label="Prix HT"<?= $l['prix_modifie'] ? ' class="modifie"' : '' ?>>
+            <?php else: ?><span<?= $l['prix_modifie'] ? ' class="modifie"' : '' ?>><?= e(montant((float)$l['prix_unitaire'])) ?></span><?php endif; ?>
+          </span></td>
+          <td class="nombre colonne-discrete"><?php if ($editPrix): ?><input name="<?= $n ?>[remise]" inputmode="decimal" value="<?= e(nombre_fr($l['remise'])) ?>" aria-label="Remise"><?php else: ?><?= e(nombre_fr($l['remise'])) ?><?php endif; ?></td>
+          <td class="nombre"><?php if ($l['total_force']): ?><s class="doux"><?= e(montant((float)$l['total_calcule'])) ?></s> <?php endif; ?>
+            <?php if ($editPrix): ?><input name="<?= $n ?>[total]" inputmode="decimal" value="<?= e(nombre_fr($l['total_ht'])) ?>" aria-label="Total HT"<?= $l['total_force'] ? ' class="modifie"' : '' ?>>
+            <?php else: ?><strong><?= e(montant((float)$l['total_ht'])) ?></strong><?php endif; ?></td>
+          <td><?php if ($editPrix): ?><select name="<?= $n ?>[tva]" aria-label="TVA"<?= $l['tva_modifiee'] ? ' class="modifie"' : '' ?>><?php foreach ($codes as $c => $x): ?><option value="<?= e($c) ?>"<?= (string)$c === (string)$l['tva_code'] ? ' selected' : '' ?>><?= e($x['libelle']) ?></option><?php endforeach; ?></select>
+            <?php else: ?><?= e($codes[$l['tva_code']]['libelle'] ?? $l['tva_code']) ?><?php endif; ?></td>
+          <?php if ($editPrix): ?><td>
+            <?php if ($libre): ?><label class="doux"><input type="checkbox" name="<?= $n ?>[supprimer]" value="1"> retirer</label>
+            <?php elseif ($l['prix_modifie'] || $l['total_force'] || $l['tva_modifiee']): ?><button class="lien-bouton petit-lien" name="revenir" value="<?= (int)$l['id'] ?>" data-action-enregistrer>Revenir au prix calculé</button><?php endif; ?>
+          </td><?php endif; ?>
+        </tr>
+      <?php endforeach; ?>
+      <?php if ($editPrix): ?>
+        <tr class="ligne-nouvelle" <?= $lignes ? 'hidden' : '' ?> id="nouvelle-ligne">
+          <td><input name="nouvelle_ligne[description]" placeholder="Description" aria-label="Description de la ligne"></td>
+          <td class="nombre"><input name="nouvelle_ligne[quantite]" inputmode="decimal" placeholder="1" aria-label="Quantité"></td>
+          <td><input name="nouvelle_ligne[unite]" list="liste-unites" placeholder="unités" aria-label="Unité"></td>
+          <td class="nombre"><input name="nouvelle_ligne[prix]" inputmode="decimal" placeholder="0,00" aria-label="Prix HT"></td>
+          <td class="colonne-discrete"></td><td></td>
+          <td><select name="nouvelle_ligne[tva]" aria-label="TVA"><?php foreach ($codes as $c => $x): ?><option value="<?= e($c) ?>"<?= (string)$c === '21' ? ' selected' : '' ?>><?= e($x['libelle']) ?></option><?php endforeach; ?></select></td><td></td>
+        </tr>
+      <?php endif; ?>
+      </tbody>
+      <tfoot>
+        <tr><td colspan="5" class="nombre">Total HT</td><td class="nombre"><strong><?= e(montant($tot['ht'])) ?></strong></td><td colspan="2"></td></tr>
+        <?php foreach ($tot['par_taux'] as $c => $p): ?><tr><td colspan="5" class="nombre doux">TVA <?= e($p['libelle']) ?> sur <?= e(montant($p['base'])) ?></td><td class="nombre"><?= e(montant($p['tva'])) ?></td><td colspan="2"></td></tr><?php endforeach; ?>
+        <tr><td colspan="5" class="nombre">Total TVAC</td><td class="nombre"><strong><?= e(montant($tot['tvac'])) ?> €</strong></td><td colspan="2"></td></tr>
+      </tfoot>
+    </table></div>
+    <?php if ($editPrix): ?>
+      <datalist id="liste-unites"><?php foreach ($unites as $u): ?><option value="<?= e($u) ?>"><?php endforeach; ?></datalist>
+      <?php if ($lignes): ?><button type="button" class="bouton bouton-petit" data-montrer="#nouvelle-ligne">Ajouter une ligne</button><?php endif; ?>
+      <p class="aide">Un prix ou un total changé à la main n'est plus recalculé. Le supplément mazout s'ajoute sur la pro forma.</p>
+    <?php elseif ($peutPrix === false): ?><p class="aide">Lecture seule : il faut le droit « Prix : Modifier » pour changer un prix.</p><?php endif; ?>
+  </section>
+  <?php endif; ?>
   </fieldset>
 </form>
 
 <?php if ($t): ?>
 <div class="infos">
   <section class="carte"><h2>Dicté par le chauffeur</h2><p class="vide">Rien de dicté. La dictée arrive avec la fiche 13.</p></section>
-  <section class="carte"><h2>Facturation</h2>
-    <dl class="infos-dl">
-      <dt>Client à facturer</dt><dd><?= e($t['client_facture_nom'] ?: ($t['client_nom'] ?: '—')) ?></dd>
-      <dt>Statut</dt><dd><?= $t['statut_facturation'] ? e(STATUTS_FACTURATION[$t['statut_facturation']]) : '<span class="doux">après validation</span>' ?></dd>
-    </dl>
-    <p class="aide">Les lignes à facturer arrivent avec la fiche 9.</p></section>
   <section class="carte"><h2>Remarques de l'IA</h2><p class="vide">Arrive avec la fiche 13.</p></section>
 </div>
 <section class="carte"><h2>Historique</h2>

@@ -57,6 +57,21 @@ if (est_post()) {
         flash(implode(' ', $erreurs) . ' Rien n\'a été enregistré.', 'erreur');
         rediriger('travail', $t ? ['id' => $id] : ['nouveau' => 1]);
     }
+    // Fiche 9 : prix, remises, TVA et lignes libres (droit « Prix : Modifier »), avant le recalcul.
+    if ($t && peut('prix', 'modifier')) {
+        $erreursLignes = [];
+        try {
+            transaction(function () use ($id, &$erreursLignes) {
+                $erreursLignes = appliquer_lignes_post($id, $_POST);
+                if ($erreursLignes) throw new DomainException('lignes');   // tout est annulé
+            });
+        } catch (DomainException) {
+        }
+        if ($erreursLignes) {
+            flash(implode(' ', $erreursLignes) . ' Rien n\'a été enregistré.', 'erreur');
+            rediriger('travail', ['id' => $id]);
+        }
+    }
     $r = enregistrer_travail($d, $t ? $id : null);
     $id = $r['id'];
     $msg = $r['messages'];
@@ -76,6 +91,8 @@ if (est_post()) {
 }
 
 // Affichage
+// Travail arrivé avant la fiche 9 : on propose ses lignes à la première ouverture.
+if ($t && $t['statut'] === 'a_valider' && !$t['archive_le'] && !valeur('SELECT COUNT(*) FROM travaux_lignes WHERE travail_id = ?', [$id])) calculer_lignes($id);
 $deja = $t ? ouvrir_travail($t) : null;
 [$prec, $suiv] = $t ? voisins_a_valider($t) : [null, null];
 $outil = $t && $t['outil_id'] ? outil_pour_formulaire((int)$t['outil_id']) : null;
@@ -99,6 +116,10 @@ page('manager/travail', [
     'photos' => $t ? photos_travail($id) : [],
     'manques' => $t && $t['statut'] === 'a_valider' && !$t['archive_le'] ? manques_validation($id) : [],
     'historique' => $t ? historique_travail($id) : [],
+    'lignes' => $t ? lignes_travail($id) : [],
+    'peutPrix' => peut('prix', 'modifier'),
+    'voitPrix' => peut('prix', 'consulter') || peut('prix', 'modifier'),
+    'unites' => array_column(lignes('SELECT nom FROM unites ORDER BY nom'), 'nom'),
     'ouvriers' => choix_ouvriers($t['ouvrier_id'] ?? null),
     'tracteurs' => choix_tracteurs($t['tracteur_id'] ?? null),
     'outils' => choix_outils($t['outil_id'] ?? null),

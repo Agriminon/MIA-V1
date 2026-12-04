@@ -6,6 +6,7 @@ require_once MIA_RACINE . '/app/lib/parcelles.php';
 require_once MIA_RACINE . '/app/lib/tracteurs.php';
 require_once MIA_RACINE . '/app/lib/outils_lib.php';
 require_once MIA_RACINE . '/app/lib/produits.php';
+require_once MIA_RACINE . '/app/lib/facturation.php';
 
 const PHOTOS_MAX = 5;
 const PHOTO_TAILLE_MAX = 8 * 1024 * 1024;
@@ -236,6 +237,7 @@ function recevoir_travail(array $e, array $u): array
             inserer('travaux_produits', ['travail_id' => $id, 'produit_id' => $prid, 'dose' => $dose, 'unite_dosage' => $pr['unite_dosage'], 'total' => $total]);
         }
         noter_historique('travail', $id, 'creation', null, null, 'envoyé du mobile');
+        calculer_lignes($id);   // fiche 9 : lignes proposées dès l'arrivée
         return ['ok' => true, 'id' => $id, 'deja' => false];
     });
 }

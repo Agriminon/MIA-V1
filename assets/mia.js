@@ -175,7 +175,7 @@ document.addEventListener('change', function (ev) {
 
   // Client changé : les parcelles d'un autre client sont retirées, après confirmation.
   form.addEventListener('choisi', function (ev) {
-    if (!ev.target.closest('[data-choix-client]')) return;
+    if (!ev.target.closest('[data-choix-client]') || !ev.target.querySelector('input[name="client_id"]')) return;
     var depart = form.getAttribute('data-client-depart');
     if (String(ev.detail.id) === depart) return;
     var coches = form.querySelectorAll('input[name="parcelles[]"]:checked').length;
