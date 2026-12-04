@@ -11,5 +11,6 @@
   <a class="compteur" href="<?= e(url('parametres-accueil')) ?>"><p>Planning</p><strong style="font-size:24px">Heures et seuils de charge</strong></a>
   <?php if (table_existe('commandes')): ?><a class="compteur" href="<?= e(url('parametres-acces-client')) ?>"><p>Clients</p><strong style="font-size:24px">Accès client</strong></a><?php endif; ?>
   <?php if (table_existe('factures')): ?><a class="compteur" href="<?= e(url('parametres-facturation')) ?>"><p>Facturation</p><strong style="font-size:24px">Échéance, suppléments, entreprise</strong></a><?php endif; ?>
+  <?php if (est_gerant() && table_existe('imports')): ?><a class="compteur" href="<?= e(url('import-lea')) ?>"><p>Reprise</p><strong style="font-size:24px">Import LÉA</strong></a><?php endif; ?>
   <?php if (table_existe('ia_appels')): ?><a class="compteur" href="<?= e(url('parametres-ia')) ?>"><p>Mia</p><strong style="font-size:24px">Consignes et coût de l'IA</strong></a><?php endif; ?>
 </section>

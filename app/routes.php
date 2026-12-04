@@ -76,6 +76,7 @@ return [
     'statistiques' => 'manager/statistiques.php',
     'commande-refuser' => 'manager/commande_refuser.php',          // fiche 18
     'parametres-acces-client' => 'manager/parametres_acces_client.php',
+    'import-lea' => 'manager/import_lea.php',
     'espace'      => 'client/espace.php',                         // fiche 18 : espace du client
     'espace-parcelle' => 'client/parcelle.php',
     'espace-assolement' => 'client/assolement.php',
