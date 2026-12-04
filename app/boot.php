@@ -25,6 +25,7 @@ require __DIR__ . '/lib/auth.php';
 require __DIR__ . '/lib/historique.php';
 require __DIR__ . '/lib/vue.php';
 require __DIR__ . '/lib/formulaire.php';
+require __DIR__ . '/lib/fiche_commune.php';
 
 function config(string $cle, mixed $defaut = null): mixed
 {

@@ -44,7 +44,7 @@ Elles viennent des fiches de fonctions :
 | Fiche | Fonction | État |
 |---|---|---|
 | 0 | Base : connexion, menu, droits, historique | ✅ |
-| 1 | Clients | à faire |
+| 1 | Clients | ✅ |
 | 2 | Parcelles et assolements | à faire |
 | 3 | Tracteurs | à faire |
 | 4 | Outils | à faire |

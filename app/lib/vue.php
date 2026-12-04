@@ -54,3 +54,22 @@ function etiquette(string $texte, string $genre = 'nouveau'): string
 {
     return '<span class="etiquette etiquette-' . e($genre) . '">' . e($texte) . '</span>';
 }
+
+/** En-tête de colonne qui change le tri au clic. */
+function colonne_triable(string $libelle, string $cle, string $page, array $params, string $triActuel, string $sens): string
+{
+    $nouveauSens = ($triActuel === $cle && $sens === 'asc') ? 'desc' : 'asc';
+    $fleche = $triActuel === $cle ? ($sens === 'asc' ? ' ▲' : ' ▼') : '';
+    return '<a href="' . e(url($page, ['tri' => $cle, 'sens' => $nouveauSens] + $params)) . '">' . e($libelle) . $fleche . '</a>';
+}
+
+/** Sous-onglets « Clients | Parcelles » du menu Clients et parcelles. */
+function sous_menu_clients(string $actif): string
+{
+    $html = '<nav class="filtres" aria-label="Clients et parcelles">';
+    foreach (['clients' => 'Clients', 'parcelles' => 'Parcelles'] as $p => $t) {
+        if ($p === 'parcelles' && !table_existe('parcelles')) continue;
+        $html .= '<a class="filtre' . ($actif === $p ? ' actif' : '') . '" href="' . e(url($p)) . '">' . e($t) . '</a>';
+    }
+    return $html . '</nav>';
+}
