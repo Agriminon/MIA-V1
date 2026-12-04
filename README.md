@@ -59,7 +59,7 @@ Elles viennent des fiches de fonctions :
 | 13 | Dictée et Discuter avec Mia | ✅ |
 | 14 | Accueil du Manager | ✅ |
 | 15 | Planning manuel | ✅ |
-| 16 | Stocks | à faire |
+| 16 | Stocks | ✅ |
 | 17 | Pro forma et documents | à faire |
 | 18 | Accès client | à faire |
 | 19 | Karnott, exports, carte | à faire |

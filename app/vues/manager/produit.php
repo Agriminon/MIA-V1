@@ -95,7 +95,40 @@ $peutPrix = !$p['archive_le'] && (peut('prix', 'modifier') || peut('produits', '
   </div>
 
 <?php elseif ($onglet === 'stock'): ?>
-  <section class="carte"><p class="vide">Le stock (entrées, sorties, seuils) arrive avec la fiche 16.</p></section>
+  <?php if (!table_existe('stock_mouvements')): ?><section class="carte"><p class="vide">Le stock arrive avec la fiche 16.</p></section>
+  <?php elseif (!$p['suivre_stock']): ?><section class="carte"><p class="vide">Le stock de ce produit n'est pas suivi (réglage dans Modifier).</p></section>
+  <?php else: require_once MIA_RACINE . '/app/lib/stocks.php'; $et = etat_stock($p); ?>
+  <section class="carte">
+    <div class="entete">
+      <div><p class="doux" style="margin:0">Stock actuel</p><p class="stock-grand stock-<?= $et ?>"><span class="pastille pastille-<?= $et ?>"></span> <?= e(stock_fr($p)) ?></p>
+        <p class="doux" style="margin:0">Avertissement : <?= $p['seuil_avertissement'] !== null ? e(nombre_court((float)$p['seuil_avertissement'], 2)) : '—' ?> · Réappro : <?= $p['seuil_reappro'] !== null ? e(nombre_court((float)$p['seuil_reappro'], 2)) : '—' ?><?= $p['emplacement'] ? ' · ' . e($p['emplacement']) : '' ?></p></div>
+      <?php if (peut('produits', 'ajouter')): ?><div class="boutons">
+        <a class="bouton" href="<?= e(url('stock-mouvement', ['type' => 'entree', 'produit' => $id])) ?>">Nouvelle entrée</a>
+        <a class="bouton" href="<?= e(url('stock-mouvement', ['type' => 'sortie', 'produit' => $id])) ?>">Nouvelle sortie</a></div><?php endif; ?>
+    </div>
+  </section>
+  <section class="carte"><h2>Mouvements</h2>
+    <?php if (!$mouvements): ?><p class="vide">Aucun mouvement. Encodez une entrée pour démarrer le stock.</p><?php else: ?>
+    <div class="tableau-boite"><table class="tableau">
+      <thead><tr><th>Date</th><th>Type</th><th>Détail</th><th class="nombre">Quantité</th><th class="nombre">Stock après</th></tr></thead>
+      <tbody>
+      <?php foreach ($mouvements as $m): $q = (float)$m['quantite']; ?>
+        <tr class="cliquable" data-lien="<?= e($m['type'] === 'travail' ? url('travail', ['id' => $m['travail_id']]) : url('stock-mouvement', ['id' => $m['id']])) ?>">
+          <td><?= e(date_fr($m['date'])) ?></td>
+          <td><?= e(TYPES_MOUVEMENT[$m['type']]) ?></td>
+          <td class="doux"><?= e(match ($m['type']) {
+              'travail' => 'Bon ' . $m['travail_id'] . ($m['client_nom'] ? ' · ' . $m['client_nom'] : ''),
+              'entree' => trim(($m['fournisseur_nom'] ?? '') . ($m['lot'] ? ' · lot ' . $m['lot'] : ''), ' ·'),
+              'sortie' => trim(($m['motif'] ?? '') . ($m['destinataire'] ? ' · ' . $m['destinataire'] : '') . ($m['lot'] ? ' · lot ' . $m['lot'] : ''), ' ·'),
+              default => (string)$m['commentaire'] }) ?></td>
+          <td class="nombre <?= $q < 0 ? 'quantite-moins' : 'quantite-plus' ?>"><?= ($q > 0 ? '+' : '−') . e(nombre_court(abs($q))) ?></td>
+          <td class="nombre<?= $m['apres'] < 0 ? ' texte-rouge' : '' ?>"><?= e(nombre_court($m['apres'], 2)) ?></td>
+        </tr>
+      <?php endforeach; ?>
+      </tbody>
+    </table></div><?php endif; ?>
+  </section>
+  <?php endif; ?>
 <?php elseif ($onglet === 'travaux'): ?><?= rendre('partiels/travaux_fiche', ['travaux' => $travaux]) ?>
 <?php elseif ($onglet === 'notes'): ?><?= rendre('partiels/notes', ['notes' => $notes, 'module' => 'produits']) ?>
 <?php elseif ($onglet === 'fichiers'): ?><?= rendre('partiels/fichiers', ['fichiers' => $fichiers, 'module' => 'produits']) ?>

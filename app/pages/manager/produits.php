@@ -3,6 +3,7 @@
 require_once MIA_RACINE . '/app/lib/produits.php';
 exiger_manager();
 exiger('produits', 'consulter');
+if (table_existe('stock_mouvements')) { require_once MIA_RACINE . '/app/lib/stocks.php'; stock_initialiser(); }   // fiche 16
 $q = trim((string)($_GET['q'] ?? ''));
 $categorie = (int)($_GET['categorie'] ?? 0) ?: null;
 $filtre = ($_GET['filtre'] ?? '') === 'archives' ? 'archives' : 'actifs';

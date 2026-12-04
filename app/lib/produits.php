@@ -44,6 +44,13 @@ function pastille_categorie(string $nom, ?string $couleur): string
 
 function produit_depuis_post(): array
 {
+    $stock = table_existe('stock_mouvements') ? [   // fiche 16 : réglages de stock
+        'suivre_stock' => post_case('suivre_stock'),
+        'seuil_avertissement' => lire_nombre($_POST['seuil_avertissement'] ?? ''),
+        'seuil_reappro' => lire_nombre($_POST['seuil_reappro'] ?? ''),
+        'quantite_commande' => lire_nombre($_POST['quantite_commande'] ?? ''),
+        'emplacement' => post_texte('emplacement', 60),
+    ] : [];
     $tva = isset(TAUX_TVA[number_format((float)($_POST['tva'] ?? -1), 1, '.', '')]) && ($_POST['tva'] ?? '') !== '' ? (float)$_POST['tva'] : null;
     $facture = post_case('facture');
     return [
@@ -60,7 +67,7 @@ function produit_depuis_post(): array
         'compte_compta' => post_texte('compte_compta', 20),
         'surnoms' => post_texte('surnoms', 2000),
         'commentaire' => post_texte('commentaire', 5000),
-    ];
+    ] + $stock;
 }
 
 function valider_produit(array $d, ?int $id = null): array
@@ -76,6 +83,12 @@ function valider_produit(array $d, ?int $id = null): array
     if (!$d['unite_dosage']) $e['unite_dosage'] = 'Choisissez une unité de dosage (ou « sans dosage »).';
     if (!$d['unite_stock']) $e['unite_stock'] = 'Choisissez une unité de stockage.';
     if ($d['conversion'] !== null && $d['conversion'] <= 0) $e['conversion'] = 'La conversion doit être plus grande que 0.';
+    foreach (['seuil_avertissement', 'seuil_reappro', 'quantite_commande'] as $k) {
+        if (isset($d[$k]) && $d[$k] < 0) $e[$k] = 'Pas de nombre négatif.';
+    }
+    if (isset($d['seuil_reappro'], $d['seuil_avertissement']) && $d['seuil_reappro'] > $d['seuil_avertissement']) {
+        $e['seuil_reappro'] = 'Le seuil de réappro doit être plus bas que l\'avertissement.';
+    }
     if ($d['facture']) {
         if ($d['prix_vente'] === null) $e['prix_vente'] = 'Le prix de vente est obligatoire pour un produit facturé.';
         elseif ($d['prix_vente'] < 0) $e['prix_vente'] = 'Le prix ne peut pas être négatif.';
@@ -90,6 +103,12 @@ function enregistrer_produit(array $d, ?int $id = null): int
         $avant = produit($id);
         mettre_a_jour('produits', $id, $d);
         noter_changements('produit', $id, $avant, $d);
+        // Fiche 16 : suivi activé ou conversion changée, on recompte les travaux validés de ce produit.
+        if (table_existe('stock_mouvements') && isset($d['suivre_stock']) && ((int)$avant['suivre_stock'] !== (int)$d['suivre_stock'] || (string)$avant['conversion'] !== (string)$d['conversion'])) {
+            require_once MIA_RACINE . '/app/lib/stocks.php';
+            foreach (array_column(lignes('SELECT DISTINCT travail_id FROM travaux_produits WHERE produit_id = ?', [$id]), 'travail_id') as $tid) stock_suivre_travail((int)$tid);
+            recalculer_stock($id);
+        }
         return $id;
     }
     $d['cree_par'] = moi_id();
@@ -199,6 +218,10 @@ function produits_pour_mobile(): array
 
 function sous_menu_stocks(string $actif): string
 {
+    if (table_existe('stock_mouvements')) {   // fiche 16 : Entrées, Sorties, Réappro, Inventaire
+        require_once MIA_RACINE . '/app/lib/stocks.php';
+        return sous_menu_stocks_complet($actif);
+    }
     $html = '<nav class="filtres" aria-label="Stocks">';
     foreach (['stocks' => 'Produits', 'produits-categories' => 'Catégories'] as $p => $t) {
         $html .= '<a class="filtre' . ($actif === $p ? ' actif' : '') . '" href="' . e(url($p)) . '">' . e($t) . '</a>';

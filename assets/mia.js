@@ -368,3 +368,16 @@ document.addEventListener('change', function (ev) {
     dur.addEventListener('input', function () { manuel = true; });
   }
 })();
+
+// Fiche 16 : inventaire, l'écart se calcule pendant qu'on tape.
+document.querySelectorAll('[data-inventaire] tbody tr').forEach(function (tr) {
+  var input = tr.querySelector('input'), calc = tr.querySelector('[data-calcule]'), sortie = tr.querySelector('[data-ecart]');
+  if (!input || !calc || !sortie) return;
+  input.addEventListener('input', function () {
+    var v = parseFloat(input.value.replace(/\s/g, '').replace(',', '.'));
+    if (isNaN(v)) { sortie.textContent = ''; return; }
+    var e = Math.round((v - parseFloat(calc.getAttribute('data-calcule'))) * 1000) / 1000;
+    sortie.textContent = (e > 0 ? '+' : '') + e.toLocaleString('fr-BE');
+    sortie.className = 'nombre ' + (e < 0 ? 'texte-rouge' : '');
+  });
+});

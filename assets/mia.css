@@ -448,3 +448,16 @@ input.modifie, select.modifie { border-color: var(--texte) !important; }
 .m-lien-planning { display: block; margin: 10px auto 0; color: #F5F5F0; font-size: 17px; }
 .m-chantier-vide { text-align: center; }
 .m-chantier-autre { opacity: .75; border-style: dashed; }
+
+/* Fiche 16 : stocks */
+.stock { white-space: nowrap; }
+.stock-rouge { color: var(--rouge); font-weight: 700; }
+.stock-orange { color: #8A5A00; font-weight: 600; }
+.pastille-rouge { background: var(--rouge); }
+.pastille-orange { background: var(--orange); }
+.pastille-vert { background: var(--vert); }
+.champ-court { width: 110px; min-height: 40px; border: 1px solid var(--bord-fort); border-radius: 10px; padding: 0 8px; font: inherit; text-align: right; }
+.texte-rouge { color: var(--rouge); }
+.quantite-moins { color: var(--rouge); }
+.quantite-plus { color: #1E7B22; }
+.stock-grand { font-family: 'Barlow Condensed', sans-serif; font-size: 34px; font-weight: 700; margin: 0; }

@@ -791,6 +791,10 @@ function contexte_discussion(array $u, array $permis, string $question): string
         if ($cl) $c .= "\nParcelles de " . $cl['nom'] . " :\n" . implode("\n", array_map(fn($p) => '- ' . $p['nom'] . ' : ' . nombre_fr($p['surface_ha']) . ' ha' . ($p['culture'] ? ', ' . $p['culture'] : ''), ia_parcelles_client($cl['id']))) . "\n";
     }
     if (in_array('planning', $permis, true)) $c .= "\n" . planning_en_texte($u) . "\n";
+    if (in_array('stocks', $permis, true) && table_existe('stock_mouvements')) {   // fiche 16
+        $st = lignes('SELECT nom, stock_actuel, unite_stock FROM produits WHERE archive_le IS NULL AND suivre_stock = 1 ORDER BY nom LIMIT 200');
+        if ($st) $c .= "\nStocks actuels :\n" . implode("\n", array_map(fn($p) => '- ' . $p['nom'] . ' : ' . nombre_court((float)$p['stock_actuel'], 2) . ' ' . $p['unite_stock'], $st)) . "\n";
+    }
     if (in_array('prix', $permis, true)) {
         $prix = lignes('SELECT o.nom, u.nom AS unite, q.prix_base FROM outils_quantites q JOIN outils o ON o.id = q.outil_id JOIN unites u ON u.id = q.unite_id WHERE o.archive_le IS NULL AND q.archive_le IS NULL AND q.prix_base IS NOT NULL ORDER BY o.nom');
         if ($prix) $c .= "\nPrix de base des outils (HTVA) :\n" . implode("\n", array_map(fn($p) => '- ' . $p['nom'] . ' : ' . nombre_fr($p['prix_base']) . ' € / ' . $p['unite'], $prix)) . "\n";
@@ -846,6 +850,13 @@ function discuter_simple(string $question, array $u, array $permis, string $cote
         if (!$o) return ['reponse' => 'Pour quel outil ?', 'formulaire' => null];
         $notes = lignes("SELECT texte, cree_le FROM notes WHERE fiche = 'outil' AND fiche_id = ? AND archive_le IS NULL ORDER BY cree_le DESC LIMIT 3", [$o['id']]);
         return ['reponse' => $notes ? implode("\n", array_map(fn($n) => date_fr($n['cree_le']) . ' : ' . $n['texte'], $notes)) : 'Aucune note de réglage pour ' . $o['nom'] . '.', 'formulaire' => null];
+    }
+    if (preg_match('/\bstock\b|\bil reste\b|\bcombien de\b/', $q) && table_existe('stock_mouvements')) {   // fiche 16
+        if (!in_array('stocks', $permis, true)) return ['reponse' => 'Je n\'ai pas accès à cette information.', 'formulaire' => null];
+        $pr = ia_trouver_dans($question, array_map(fn($p) => ['id' => (int)$p['id'], 'nom' => $p['nom'], 'surnoms' => ia_surnoms($p['surnoms'])], lignes('SELECT id, nom, surnoms FROM produits WHERE archive_le IS NULL AND suivre_stock = 1')));
+        if (!$pr) return ['reponse' => 'Pour quel produit ?', 'formulaire' => null];
+        $p = ligne('SELECT nom, stock_actuel, unite_stock, emplacement FROM produits WHERE id = ?', [$pr['id']]);
+        return ['reponse' => 'Stock de ' . $p['nom'] . ' : ' . nombre_court((float)$p['stock_actuel'], 2) . ' ' . $p['unite_stock'] . ($p['emplacement'] ? ' (' . $p['emplacement'] . ')' : '') . '.', 'formulaire' => null];
     }
     if (preg_match('/\b(planning|demain|programme)\b/', $q)) {
         return ['reponse' => in_array('planning', $permis, true) ? planning_en_texte($u) : 'Je n\'ai pas accès à cette information.', 'formulaire' => null];

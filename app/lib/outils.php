@@ -62,6 +62,14 @@ function nombre_fr(float|int|string|null $n, int $decimales = 2): string
     return number_format((float)$n, $decimales, ',', ' ');
 }
 
+/** « 200 », « 0,43 » : sans les zéros inutiles (fiche 16). */
+function nombre_court(float|int|string|null $n, int $max = 3): string
+{
+    if ($n === null || $n === '') return '';
+    $t = number_format((float)$n, $max, ',', ' ');
+    return str_contains($t, ',') ? rtrim(rtrim($t, '0'), ',') : $t;
+}
+
 /** Lit un nombre tapé à la belge (« 8,20 ») et renvoie un float ou null. */
 function lire_nombre(mixed $valeur): ?float
 {

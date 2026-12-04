@@ -83,7 +83,14 @@ function alertes_accueil(): array
                 'gras' => $p['materiel_nom'], 'texte' => ' : ' . mb_strtolower($p['type_nom']) . ' ' . $p['etat']['texte']];
         }
     }
-    // Stocks sous le seuil : fiche 16. Factures échues : fiche 17.
+    // Fiche 16 : stocks sous un seuil. Factures échues : fiche 17.
+    if (table_existe('stock_mouvements') && peut('produits')) {
+        require_once MIA_RACINE . '/app/lib/stocks.php';
+        foreach (produits_sous_seuil() as $p) {
+            $a[] = ['couleur' => $p['etat'], 'url' => url('produit', ['id' => $p['id'], 'onglet' => 'stock']), 'gras' => $p['nom'],
+                'texte' => ' : stock ' . stock_fr($p) . ($p['etat'] === 'rouge' ? ', à commander' : ', bientôt sous le seuil')];
+        }
+    }
     if (peut('tracteurs')) {
         $atelier = array_column(lignes("SELECT nom FROM tracteurs WHERE etat = 'atelier' AND archive_le IS NULL ORDER BY nom"), 'nom');
         if ($atelier) $a[] = ['couleur' => 'vert', 'url' => url('tracteurs', ['filtre' => 'atelier']),
