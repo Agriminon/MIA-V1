@@ -90,8 +90,9 @@ $info = fn($v) => $v !== null && $v !== '' ? e($v) : '<span class="doux">—</sp
   <?php else: ?>
     <?= rendre('manager/client_parcelles', ['c' => $c, 'parcelles' => $parcelles]) ?>
   <?php endif; ?>
+<?php elseif ($onglet === 'travaux'): ?><?= rendre('partiels/travaux_fiche', ['travaux' => $travaux]) ?>
 <?php elseif ($onglet === 'travaux' || $onglet === 'statistiques'): ?>
-  <section class="carte"><p class="vide">Cet onglet se remplira quand les travaux existeront (fiche 8).</p></section>
+  <section class="carte"><p class="vide">Les statistiques arrivent avec une prochaine fiche.</p></section>
 <?php elseif ($onglet === 'notes'): ?>
   <?= rendre('partiels/notes', ['notes' => $notes, 'module' => 'clients']) ?>
 <?php elseif ($onglet === 'fichiers'): ?>

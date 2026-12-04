@@ -63,8 +63,9 @@
     </tbody></table></div>
     <?php endif; ?>
   </section>
+<?php elseif ($onglet === 'travaux'): ?><?= rendre('partiels/travaux_fiche', ['travaux' => $travaux]) ?>
 <?php elseif ($onglet === 'travaux' || $onglet === 'statistiques'): ?>
-  <section class="carte"><p class="vide">Cet onglet se remplira quand les travaux existeront (fiche 8).</p></section>
+  <section class="carte"><p class="vide">Les statistiques arrivent avec une prochaine fiche.</p></section>
 <?php elseif ($onglet === 'notes'): ?>
   <?= rendre('partiels/notes', ['notes' => $notes, 'module' => 'parcelles']) ?>
 <?php elseif ($onglet === 'fichiers'): ?>

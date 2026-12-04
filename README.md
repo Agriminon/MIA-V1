@@ -49,13 +49,13 @@ Elles viennent des fiches de fonctions :
 | 3 | Tracteurs | ✅ |
 | 4 | Outils | ✅ |
 | 5 | Produits | ✅ |
-| 6 | Comptes et droits | à faire |
-| 7 | Appli chauffeur : travail | à faire |
-| 8 | Travaux à valider | à faire |
-| 9 | Prix et lignes à facturer | à faire |
-| 10 | Relevé d'heures | à faire |
-| 11 | Entretiens et pleins | à faire |
-| 12 | Devis du chauffeur | à faire |
+| 6 | Comptes et droits | ✅ |
+| 7 | Appli chauffeur : travail | ✅ |
+| 8 | Travaux à valider | ✅ |
+| 9 | Prix et lignes à facturer | ✅ |
+| 10 | Relevé d'heures | ✅ |
+| 11 | Entretiens et pleins | ✅ |
+| 12 | Devis du chauffeur | ✅ |
 | 13 | Dictée et Discuter avec Mia | à faire |
 | 14 | Accueil du Manager | à faire |
 | 15 | Planning manuel | à faire |
@@ -64,3 +64,7 @@ Elles viennent des fiches de fonctions :
 | 18 | Accès client | à faire |
 | 19 | Karnott, exports, carte | à faire |
 | 20 | Import LÉA | à faire |
+
+## Tests automatiques
+
+- `php tests/prix_test.php` : calcul des prix et des lignes à facturer (fiche 9). Les données de test sont fictives et effacées à la fin.

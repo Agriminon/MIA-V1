@@ -107,8 +107,8 @@ function chercher_tracteurs(string $q, string $filtre = 'service', string $tri =
     }
     $avecTravaux = table_existe('travaux');
     $cols = $avecTravaux
-        ? ", (SELECT MAX(tr.debut) FROM travaux tr WHERE tr.tracteur_id = t.id AND tr.archive_le IS NULL) AS dernier_travail,
-           (SELECT CONCAT(p.prenom, ' ', p.nom) FROM travaux tr JOIN personnel p ON p.id = tr.personne_id WHERE tr.tracteur_id = t.id AND tr.archive_le IS NULL ORDER BY tr.debut DESC LIMIT 1) AS dernier_chauffeur"
+        ? ", (SELECT MAX(tr.date_debut) FROM travaux tr WHERE tr.tracteur_id = t.id AND tr.archive_le IS NULL) AS dernier_travail,
+           (SELECT CONCAT(p.prenom, ' ', p.nom) FROM travaux tr JOIN personnel p ON p.id = tr.ouvrier_id WHERE tr.tracteur_id = t.id AND tr.archive_le IS NULL ORDER BY tr.date_debut DESC LIMIT 1) AS dernier_chauffeur"
         : ', NULL AS dernier_travail, NULL AS dernier_chauffeur';
     $tris = ['nom' => 't.nom', 'marque' => 'm.nom', 'annee' => 't.annee', 'compteur' => 't.compteur_h', 'etat' => 't.etat', 'dernier_travail' => 'dernier_travail'];
     $ordre = ($tris[$tri] ?? 't.nom') . ($sens === 'desc' ? ' DESC' : ' ASC') . ', t.nom';
@@ -129,7 +129,7 @@ function tracteurs_pour_chauffeur(?int $personneId): array
     $derniers = [];
     if ($personneId && table_existe('travaux')) {
         $derniers = array_map('intval', array_column(lignes(
-            'SELECT tracteur_id FROM travaux WHERE personne_id = ? AND tracteur_id IS NOT NULL GROUP BY tracteur_id ORDER BY MAX(debut) DESC LIMIT 3',
+            'SELECT tracteur_id FROM travaux WHERE ouvrier_id = ? AND tracteur_id IS NOT NULL GROUP BY tracteur_id ORDER BY MAX(date_debut) DESC LIMIT 3',
             [$personneId]
         ), 'tracteur_id'));
     }

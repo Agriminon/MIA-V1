@@ -96,8 +96,7 @@ $peutPrix = !$p['archive_le'] && (peut('prix', 'modifier') || peut('produits', '
 
 <?php elseif ($onglet === 'stock'): ?>
   <section class="carte"><p class="vide">Le stock (entrées, sorties, seuils) arrive avec la fiche 16.</p></section>
-<?php elseif ($onglet === 'travaux'): ?>
-  <section class="carte"><p class="vide">Cet onglet se remplira quand les travaux existeront (fiche 8).</p></section>
+<?php elseif ($onglet === 'travaux'): ?><?= rendre('partiels/travaux_fiche', ['travaux' => $travaux]) ?>
 <?php elseif ($onglet === 'notes'): ?><?= rendre('partiels/notes', ['notes' => $notes, 'module' => 'produits']) ?>
 <?php elseif ($onglet === 'fichiers'): ?><?= rendre('partiels/fichiers', ['fichiers' => $fichiers, 'module' => 'produits']) ?>
 <?php elseif ($onglet === 'historique'): ?><?= rendre('partiels/historique', ['historique' => $historique]) ?>

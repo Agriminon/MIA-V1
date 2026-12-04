@@ -58,6 +58,7 @@ $donnees = [
     'apercuFusion' => $c['nouveau'] ? apercu_fusion($id) : null,
     'fusionneDans' => $c['fusionne_dans_id'] ? client((int)$c['fusionne_dans_id']) : null,
 ];
+if ($onglet === 'travaux') { require_once MIA_RACINE . '/app/lib/travaux_bureau.php'; $donnees['travaux'] = peut('travaux_realises') || peut('travaux_a_valider') ? chercher_travaux(['onglet' => 'tous', 'client_id' => $id, 'limite' => 200]) : []; }
 if ($onglet === 'notes') $donnees['notes'] = notes_de('client', $id);
 if ($onglet === 'fichiers') $donnees['fichiers'] = fichiers_de('client', $id);
 if ($onglet === 'historique') $donnees['historique'] = historique_de('client', $id, 200);

@@ -61,6 +61,7 @@ if ($onglet === 'assolements') {
          JOIN assolements_parcelles ap ON ap.assolement_id = a.id JOIN types_cultures tc ON tc.id = a.type_culture_id
          WHERE ap.parcelle_id = ? AND a.archive_le IS NULL ORDER BY a.debut DESC', [$id]);
 }
+if ($onglet === 'travaux') { require_once MIA_RACINE . '/app/lib/travaux_bureau.php'; $donnees['travaux'] = peut('travaux_realises') || peut('travaux_a_valider') ? chercher_travaux(['onglet' => 'tous', 'parcelle_id' => $id, 'limite' => 200]) : []; }
 if ($onglet === 'notes') $donnees['notes'] = notes_de('parcelle', $id);
 if ($onglet === 'fichiers') $donnees['fichiers'] = fichiers_de('parcelle', $id);
 if ($onglet === 'historique') $donnees['historique'] = historique_de('parcelle', $id, 200);

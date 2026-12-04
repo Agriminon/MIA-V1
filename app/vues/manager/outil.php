@@ -169,8 +169,10 @@ $peutPrix = !$o['archive_le'] && (peut('prix', 'modifier') || peut('outils', 'mo
   </div>
   <p class="aide">Les suppléments s'ajoutent au prix de base. Un prix client et un prix tracteur sur la même quantité s'additionnent. (Ordre exact à confirmer : point à trancher n° 2.)</p>
 
+<?php elseif ($onglet === 'travaux'): ?><?= rendre('partiels/travaux_fiche', ['travaux' => $travaux]) ?>
+<?php elseif ($onglet === 'entretiens' && isset($entretiensMateriel)): ?><?= $entretiensMateriel ? rendre('partiels/entretiens_materiel', $entretiensMateriel) : '<section class="carte"><p class="vide">Vous n\'avez pas accès aux entretiens.</p></section>' ?>
 <?php elseif (in_array($onglet, ['entretiens', 'travaux', 'statistiques'], true)): ?>
-  <section class="carte"><p class="vide"><?= $onglet === 'entretiens' ? 'Les entretiens arrivent avec la fiche 11.' : 'Cet onglet se remplira quand les travaux existeront (fiche 8).' ?></p></section>
+  <section class="carte"><p class="vide"><?= $onglet === 'entretiens' ? 'Les entretiens arrivent avec la fiche 11.' : 'Les statistiques arrivent avec une prochaine fiche.' ?></p></section>
 <?php elseif ($onglet === 'notes'): ?><?= rendre('partiels/notes', ['notes' => $notes, 'module' => 'outils']) ?>
 <?php elseif ($onglet === 'fichiers'): ?><?= rendre('partiels/fichiers', ['fichiers' => $fichiers, 'module' => 'outils']) ?>
 <?php elseif ($onglet === 'historique'): ?><?= rendre('partiels/historique', ['historique' => $historique]) ?>

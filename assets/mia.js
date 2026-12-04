@@ -63,7 +63,7 @@
             li.setAttribute('role', 'option');
             li.tabIndex = 0;
             li.textContent = c.nom + (c.localite ? ' · ' + c.localite : '');
-            li.addEventListener('click', function () { cache.value = c.id; texte.value = c.nom; fermer(); });
+            li.addEventListener('click', function () { cache.value = c.id; texte.value = c.nom; fermer(); boite.dispatchEvent(new CustomEvent('choisi', { bubbles: true, detail: c })); });
             li.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); li.click(); } });
             liste.appendChild(li);
           });
@@ -100,3 +100,134 @@ document.addEventListener('click', function (ev) {
   document.querySelectorAll(b.getAttribute('data-montrer')).forEach(function (el) { el.hidden = false; });
   b.hidden = true;
 });
+
+// Filtres des listes (listes déroulantes, dates) : même rafraîchissement que la recherche.
+document.addEventListener('change', function (ev) {
+  var el = ev.target.closest('[data-envoi-auto]');
+  if (!el) return;
+  var rech = el.form && el.form.querySelector('[data-recherche-auto]');
+  if (rech) rech.dispatchEvent(new Event('input')); else if (el.form) el.form.submit();
+});
+
+// Fiche 8 : la liste « À valider » se met à jour toute seule ; les nouveaux travaux sont surlignés une minute.
+(function () {
+  'use strict';
+  var boite = document.querySelector('[data-en-direct]');
+  if (!boite) return;
+  var secondes = parseInt(boite.getAttribute('data-en-direct'), 10) || 20;
+  function ids() {
+    var r = {};
+    boite.querySelectorAll('tr[data-id]').forEach(function (tr) { r[tr.getAttribute('data-id')] = true; });
+    return r;
+  }
+  setInterval(function () {
+    if (document.hidden) return;
+    var avant = ids();
+    fetch(window.location.href, { headers: { 'X-Partiel': '1' } })
+      .then(function (r) { return r.ok ? r.text() : null; })
+      .then(function (html) {
+        if (html === null) return;
+        boite.innerHTML = html;
+        var tbody = boite.querySelector('tbody');
+        boite.querySelectorAll('tr[data-id]').forEach(function (tr) {
+          if (!avant[tr.getAttribute('data-id')]) {
+            tr.classList.add('arrive');
+            if (tbody) tbody.insertBefore(tr, tbody.firstChild);   // en haut
+            setTimeout(function () { tr.classList.remove('arrive'); }, 60000);
+          }
+        });
+      })
+      .catch(function () {});
+  }, secondes * 1000);
+})();
+
+// Fiche 8 : le travail ouvert au bureau.
+(function () {
+  'use strict';
+  var form = document.querySelector('form[data-travail]');
+  if (!form) return;
+  var modifie = false;
+  form.addEventListener('input', function () { modifie = true; });
+  form.addEventListener('change', function () { modifie = true; });
+  document.addEventListener('submit', function () { envoi = true; });
+  document.addEventListener('click', function (ev) { if (ev.target.closest('button[form="form-travail"]')) envoi = true; });
+  var envoi = false;
+  window.addEventListener('beforeunload', function (ev) { if (modifie && !envoi) { ev.preventDefault(); ev.returnValue = ''; } });
+
+  function envoyer() {
+    var a = document.createElement('input');
+    a.type = 'hidden'; a.name = 'action'; a.value = 'enregistrer';
+    form.appendChild(a);
+    envoi = true;
+    form.submit();
+  }
+
+  // Outil changé : quantités et options vidées après confirmation, puis la page se recharge avec le nouvel outil.
+  var outil = form.querySelector('[data-change-outil]');
+  if (outil) {
+    var depart = outil.value;
+    outil.addEventListener('change', function () {
+      var rempli = Array.prototype.some.call(form.querySelectorAll('input[name^="quantites["], select[name^="options["]'), function (el) { return el.value !== ''; });
+      if (rempli && !window.confirm('Changer d\'outil vide les quantités et les options. Continuer ?')) { outil.value = depart; return; }
+      envoyer();
+    });
+  }
+
+  // Client changé : les parcelles d'un autre client sont retirées, après confirmation.
+  form.addEventListener('choisi', function (ev) {
+    if (!ev.target.closest('[data-choix-client]') || !ev.target.querySelector('input[name="client_id"]')) return;
+    var depart = form.getAttribute('data-client-depart');
+    if (String(ev.detail.id) === depart) return;
+    var coches = form.querySelectorAll('input[name="parcelles[]"]:checked').length;
+    if (coches && !window.confirm('Changer de client retire les ' + coches + ' parcelle(s) cochée(s). Continuer ?')) return;
+    envoyer();
+  });
+
+  // Durée = fin − début − pause.
+  var debut = form.querySelector('[data-heure="debut"]'), fin = form.querySelector('[data-heure="fin"]'), pause = form.querySelector('[data-heure="pause"]');
+  var sortie = form.querySelector('[data-duree]');
+  function duree() {
+    if (!debut || !fin || !sortie) return;
+    var d = Date.parse(debut.value), f = Date.parse(fin.value);
+    if (isNaN(d) || isNaN(f)) { sortie.textContent = ''; return; }
+    var min = Math.round((f - d) / 60000) - (parseInt(pause && pause.value, 10) || 0);
+    if (f <= d) { sortie.textContent = 'la fin est avant le début'; return; }
+    sortie.textContent = Math.floor(min / 60) + ' h ' + String(min % 60).padStart(2, '0');
+  }
+  [debut, fin, pause].forEach(function (el) { if (el) el.addEventListener('input', duree); });
+})();
+
+// Fiche 10 : durée du relevé = fin − début − pause (une fin plus tôt que le début tombe le lendemain).
+(function () {
+  'use strict';
+  var form = document.querySelector('form[data-releve]');
+  if (!form) return;
+  var debut = form.querySelector('[data-heure-r="debut"]'), fin = form.querySelector('[data-heure-r="fin"]'), pause = form.querySelector('[data-heure-r="pause"]');
+  var sortie = form.querySelector('[data-duree-r]');
+  function min(h) { var p = (h || '').split(':'); return p.length === 2 ? (+p[0]) * 60 + (+p[1]) : null; }
+  function maj() {
+    var d = min(debut.value), f = min(fin.value);
+    if (d === null || f === null) return;
+    if (f <= d) f += 1440;
+    var m = f - d - (pause ? parseInt(pause.value, 10) || 0 : 0);
+    sortie.textContent = Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0') + (min(fin.value) <= d ? ' (fin le lendemain)' : '');
+  }
+  [debut, fin, pause].forEach(function (el) { if (el) el.addEventListener('input', maj); });
+})();
+
+// Fiche 12 : total de chaque ligne du devis pendant la frappe.
+(function () {
+  'use strict';
+  var t = document.querySelector('[data-lignes-devis]');
+  if (!t) return;
+  function nombre(v) { v = String(v || '').replace(/\s/g, '').replace(',', '.'); return v === '' || isNaN(v) ? null : parseFloat(v); }
+  t.addEventListener('input', function (ev) {
+    var tr = ev.target.closest('tr'); if (!tr) return;
+    var q = tr.querySelector('[data-q]'), pu = tr.querySelector('[data-pu]'), out = tr.querySelector('[data-total]');
+    if (!q || !pu || !out) return;
+    var a = nombre(q.value), b = nombre(pu.value);
+    if (b === null) { out.textContent = ''; return; }
+    var tot = Math.round((a === null ? 1 : a) * b * 100) / 100;
+    out.textContent = tot.toLocaleString('fr-BE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
+  });
+})();
