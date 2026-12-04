@@ -9,4 +9,7 @@ return [
     'url_base'  => '',           // ex. '/test' si MIA est dans un sous-dossier
     'fuseau'    => 'Europe/Brussels',
     'debug'     => false,
+    // Pour installer ou mettre à jour par le navigateur (index.php?p=installation) :
+    // mettre ici une longue phrase secrète (16 caractères minimum), puis la vider après usage.
+    'cle_installation' => '',
 ];

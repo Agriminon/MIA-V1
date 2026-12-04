@@ -133,6 +133,7 @@ body.simple { background: var(--anthracite); color: var(--clair); }
 .boite-connexion .logo { font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 40px; line-height: 1; margin: 0; }
 .boite-connexion .champ label, .boite-connexion .aide { color: var(--clair); }
 .boite-connexion .message-erreur { background: #fff; padding: 10px 12px; border-radius: 10px; }
+.boite-connexion .message-ok { margin: 0; background: #fff; color: #2E7D32; font-weight: 600; font-size: 14px; padding: 10px 12px; border-radius: 10px; }
 .boite-connexion h1 { font-size: 24px; }
 
 /* MIA Mobile : fond anthracite, gros boutons pour les gants */

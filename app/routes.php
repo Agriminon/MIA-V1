@@ -3,6 +3,7 @@
 return [
     // Connexion
     'connexion'   => 'connexion.php',
+    'installation' => 'installation.php',
     'deconnexion' => 'deconnexion.php',
     'mot-de-passe' => 'mot_de_passe.php',
 

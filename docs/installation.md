@@ -11,11 +11,21 @@
    - ou un vrai premier compte : `php outils/creer_gerant.php` (le mot de passe est demandé à l'écran).
 6. Lancer : `php -S localhost:8000` puis ouvrir http://localhost:8000
 
-## Chez OVH
+## Chez OVH (sans ligne de commande)
 
-1. Envoyer les fichiers dans le dossier du site (par exemple `www/test/`), sauf `config.local.php`.
-2. Créer `config.local.php` directement sur le serveur, avec les accès MySQL d'OVH, et `'url_base' => '/test'` si MIA est dans un sous-dossier.
-3. Lancer `php outils/migrer.php` en SSH (ou importer les fichiers de `database/migrations` dans phpMyAdmin, dans l'ordre).
-4. Créer le premier compte avec `php outils/creer_gerant.php` en SSH.
-5. Le fichier `.htaccess` bloque l'accès web aux dossiers `app`, `database`, `outils` et `fichiers`.
-6. Activer le HTTPS (certificat Let's Encrypt gratuit chez OVH).
+1. Espace client OVH > Hébergement > Bases de données : créer une base MySQL. Noter le serveur, le nom de la base et l'utilisateur.
+2. Sur GitHub : bouton vert « Code » > « Download ZIP ». Décompresser.
+3. Envoyer le contenu du dossier par FTP (FileZilla) dans `www/mia-v1/`.
+4. Sur le serveur, copier `config.example.php` en `config.local.php` et remplir :
+   - les accès MySQL d'OVH ;
+   - `'url_base' => '/mia-v1'` ;
+   - `'cle_installation'` : une longue phrase secrète (16 caractères minimum), que vous seul connaissez.
+5. Ouvrir `https://agriminon.be/mia-v1/index.php?p=installation`, taper la clé, cliquer « Mettre la base à jour », puis créer le premier compte Gérant.
+6. Vider `cle_installation` dans `config.local.php` quand c'est fini. La page d'installation n'est plus visible.
+7. Nouvelle version de MIA : renvoyer les fichiers par FTP (sauf `config.local.php`), remettre la clé, et rouvrir la page d'installation pour mettre la base à jour.
+
+Le fichier `.htaccess` bloque l'accès web aux dossiers `app`, `database`, `outils` et `fichiers`. Activer le HTTPS (certificat Let's Encrypt gratuit chez OVH).
+
+## Chez OVH (avec SSH)
+
+Mêmes étapes 1 à 4, puis `php outils/migrer.php` et `php outils/creer_gerant.php`.
