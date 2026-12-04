@@ -1,0 +1,5 @@
+config.local.php
+fichiers/*
+!fichiers/.htaccess
+*.log
+.DS_Store
