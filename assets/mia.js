@@ -209,8 +209,8 @@ document.addEventListener('change', function (ev) {
     var d = min(debut.value), f = min(fin.value);
     if (d === null || f === null) return;
     if (f <= d) f += 1440;
-    var m = f - d - (parseInt(pause.value, 10) || 0);
+    var m = f - d - (pause ? parseInt(pause.value, 10) || 0 : 0);
     sortie.textContent = Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0') + (min(fin.value) <= d ? ' (fin le lendemain)' : '');
   }
-  [debut, fin, pause].forEach(function (el) { el.addEventListener('input', maj); });
+  [debut, fin, pause].forEach(function (el) { if (el) el.addEventListener('input', maj); });
 })();

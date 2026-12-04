@@ -54,7 +54,7 @@ Elles viennent des fiches de fonctions :
 | 8 | Travaux à valider | ✅ |
 | 9 | Prix et lignes à facturer | ✅ |
 | 10 | Relevé d'heures | ✅ |
-| 11 | Entretiens et pleins | à faire |
+| 11 | Entretiens et pleins | ✅ |
 | 12 | Devis du chauffeur | à faire |
 | 13 | Dictée et Discuter avec Mia | à faire |
 | 14 | Accueil du Manager | à faire |

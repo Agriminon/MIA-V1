@@ -81,6 +81,15 @@ function listes_mobile(array $u): array
         usort($envoyes, fn($a, $b) => strcmp((string)$b['envoye_le'], (string)$a['envoye_le']));
     }
 
+    // Fiche 11 : entretiens et pleins (types, plan, compteurs, citernes) et ce qui a été envoyé.
+    $entretiens = [];
+    if (table_existe('pleins')) {
+        require_once MIA_RACINE . '/app/lib/entretiens.php';
+        $envoyes = array_merge($envoyes, entretiens_pleins_envoyes($personneId));
+        usort($envoyes, fn($a, $b) => strcmp((string)$b['envoye_le'], (string)$a['envoye_le']));
+        $entretiens = listes_mobile_entretiens($personneId);
+    }
+
     return [
         'genere_le' => date('c'),
         'moi' => ['prenom' => $u['prenom'], 'peut_devis' => (bool)$u['peut_devis']],
@@ -88,7 +97,7 @@ function listes_mobile(array $u): array
         'tracteurs' => $tracteurs, 'outils' => $outils, 'produits' => produits_pour_mobile(),
         'options_recentes' => (object)$optionsRecentes, 'envoyes' => $envoyes,
         'arrets' => ARRETS,
-    ];
+    ] + $entretiens;
 }
 
 /** Lit « 2026-12-04 08:15 » ou « 2026-12-04T08:15 ». */

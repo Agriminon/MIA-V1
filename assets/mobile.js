@@ -184,6 +184,59 @@
       quantites: {}, options: {}, parcelles: [], produits: [], photos: []
     };
   }
+  /* ================= Entretien et plein (fiche 11) ================= */
+  function materielDe(cle) {
+    if (!L || !cle) return null;
+    var p = cle.split(':'); var id = +p[1];
+    var x = p[0] === 'outil' ? outil(id) : tracteur(id);
+    return x ? { cle: cle, sorte: p[0], id: id, nom: x.nom } : null;
+  }
+  function compteurConnu(cle) {
+    var m = materielDe(cle);
+    if (!m || m.sorte !== 'tracteur' || !L.compteurs) return '';
+    var c = L.compteurs[String(m.id)];
+    return c != null ? nbLibre(c) : '';
+  }
+  function typeEntretien(id) { return ((L && L.entretiens_types) || []).filter(function (x) { return x.id === id; })[0] || null; }
+  function planDe(cle, typeId) { return ((L && L.plans) || []).filter(function (p) { return p.materiel === cle && (typeId == null || p.type_id === typeId); }); }
+  function nouvelEntretien() {
+    var maintenant = new Date();
+    var dernier = L ? L.tracteurs.filter(function (x) { return x.recent; })[0] : null;
+    var cle = dernier ? 'tracteur:' + dernier.id : '';
+    return {
+      uuid: uuid(), type: 'entretien', cree_le: new Date().toISOString(), etat: 'en_cours',
+      date: dateIso(maintenant), debut: heureArrondie(maintenant), fin: '', fin_lendemain: false,
+      arrets: { pause: 0 }, materiel: cle, compteur: compteurConnu(cle), type_id: null,
+      quantites: {}, options: {}, parcelles: [], produits: [], remarque: '', photos: []
+    };
+  }
+  // Produits habituels du type choisi (plan d'entretien), déjà cochés.
+  function produitsHabituels(e) {
+    e.produits = e.produits.filter(function (x) { return !x.auto || x.total != null; });   // retire ceux proposés pour l'ancien choix
+    if (!e.type_id) return;
+    planDe(e.materiel, e.type_id).forEach(function (p) {
+      p.produits.forEach(function (pid) {
+        var info = produitInfo(pid);
+        if (info && !e.produits.some(function (x) { return x.produit_id === pid; })) e.produits.push({ produit_id: pid, nom: info.nom, unite_dosage: info.unite_dosage, sans_dosage: info.sans_dosage, dose: null, total: null, total_manuel: false, auto: true });
+      });
+    });
+  }
+  function nouveauPlein() {
+    var maintenant = new Date();
+    var dernier = L ? L.tracteurs.filter(function (x) { return x.recent; })[0] : null;
+    var cits = (L && L.citernes) || [];
+    var citerne = L && L.derniere_citerne && cits.some(function (c) { return c.id === L.derniere_citerne; }) ? L.derniere_citerne : (cits.length === 1 ? cits[0].id : null);
+    return {
+      uuid: uuid(), type: 'plein', cree_le: new Date().toISOString(), etat: 'en_cours',
+      date: dateIso(maintenant), debut: heureArrondie(maintenant), fin: '',
+      arrets: { pause: 0 }, tracteur_id: dernier ? dernier.id : null, litres: '', citerne_id: citerne,
+      compteur: dernier ? compteurConnu('tracteur:' + dernier.id) : '', remarque: '',
+      quantites: {}, options: {}, parcelles: [], produits: [], photos: []
+    };
+  }
+  var FORMULAIRES = ['travail', 'prestation', 'entretien', 'plein'];
+  var NOMS = { travail: 'ce travail', prestation: 'cette prestation', entretien: 'cet entretien', plein: 'ce plein' };
+
   function hectares(e) { return arrondi2(e.parcelles.reduce(function (s, p) { return s + (Number(p.surface_ha) || 0); }, 0)); }
   function dureeMin(e) {
     if (!e.debut || !e.fin) return null;
@@ -198,7 +251,7 @@
   }
   // Quantités Surface et Durée remplies toutes seules, sauf si le chauffeur a tapé une valeur.
   function recalculer(e) {
-    if (e.type === 'prestation') return;
+    if (e.type !== 'travail') return;
     var o = outil(e.outil_id); var ha = hectares(e);
     if (o) o.quantites.forEach(function (q) {
       var v = e.quantites[q.id] || (e.quantites[q.id] = { valeur: null, manuel: false });
@@ -214,6 +267,20 @@
   // Contrôle avant envoi (cahier 4.5). La même règle tourne sur le serveur (manques_travail).
   function manques(e) {
     var m = [];
+    if (e.type === 'entretien') {
+      if (!materielDe(e.materiel)) m.push('matériel');
+      if (!typeEntretien(e.type_id)) m.push('type');
+      if (!e.debut) m.push('début');
+      if (!e.fin) m.push('fin'); else if (finAvantDebut(e)) m.push('la fin est avant le début');
+      return m;
+    }
+    if (e.type === 'plein') {
+      if (!e.date) m.push('date');
+      if (!tracteur(e.tracteur_id)) m.push('tracteur');
+      if (!(lireNombre(e.litres) > 0)) m.push('litres');
+      if (!((L && L.citernes) || []).some(function (c) { return c.id === e.citerne_id; })) m.push('citerne');
+      return m;
+    }
     if (e.type === 'prestation') {
       if (!e.date) m.push('date');
       if (!e.debut) m.push('début');
@@ -257,6 +324,16 @@
     var o = outil(e.outil_id);
     var debut = e.date + ' ' + e.debut;
     var dFin = e.fin_lendemain ? dateIso(new Date(new Date(e.date + 'T12:00:00').getTime() + 86400000)) : e.date;
+    if (e.type === 'entretien') {
+      var mt = materielDe(e.materiel);
+      return { type: 'entretien', uuid: e.uuid, materiel_type: mt ? mt.sorte : null, materiel_id: mt ? mt.id : null, type_id: e.type_id,
+        date_debut: debut, date_fin: e.fin ? dFin + ' ' + e.fin : null, compteur: lireNombre(e.compteur), remarque: e.remarque,
+        produits: e.produits.map(function (p) { return { produit_id: p.produit_id, quantite: p.total }; }) };
+    }
+    if (e.type === 'plein') {
+      return { type: 'plein', uuid: e.uuid, date: e.date, tracteur_id: e.tracteur_id, citerne_id: e.citerne_id,
+        litres: lireNombre(e.litres), compteur: lireNombre(e.compteur), remarque: e.remarque };
+    }
     if (e.type === 'prestation') {
       return { type: 'prestation', uuid: e.uuid, date_debut: debut, date_fin: e.fin ? dFin + ' ' + e.fin : null,
         pause_min: e.arrets.pause, panne_min: e.arrets.panne, entretien_min: e.arrets.entretien, commentaire: e.commentaire };
@@ -338,6 +415,8 @@
     });
   }
   function resume(e) {
+    if (e.type === 'entretien') { var me = materielDe(e.materiel); var te = typeEntretien(e.type_id); return { client: 'Entretien ' + (me ? me.nom : ''), outil: te ? te.nom : '', date: e.date, debut: e.debut, fin: e.fin }; }
+    if (e.type === 'plein') { var tp = tracteur(e.tracteur_id); return { client: 'Plein ' + (tp ? tp.nom : ''), outil: e.litres ? e.litres + ' L' : '', date: e.date, debut: e.debut, fin: '' }; }
     if (e.type === 'prestation') { var d = dureeMin(e); return { client: 'Prestation', outil: d != null ? dureeTexte(d) : '', date: e.date, debut: e.debut, fin: e.fin }; }
     var c = clientDe(e); var o = outil(e.outil_id);
     return { client: c ? c.nom : '', outil: o ? o.nom : '', date: e.date, debut: e.debut, fin: e.fin };
@@ -369,16 +448,16 @@
   function retour() { history.back(); }
   window.addEventListener('popstate', function () {
     var haut = pile[pile.length - 1];
-    if (haut && (haut.nom === 'travail' || haut.nom === 'prestation') && t && JSON.stringify(t) !== tAvant) {
-      if (!window.confirm(haut.existant ? 'Abandonner les changements ?' : (haut.nom === 'prestation' ? 'Abandonner cette prestation ?' : 'Abandonner ce travail ?'))) {
+    if (haut && FORMULAIRES.indexOf(haut.nom) >= 0 && t && JSON.stringify(t) !== tAvant) {
+      if (!window.confirm(haut.existant ? 'Abandonner les changements ?' : 'Abandonner ' + NOMS[haut.nom] + ' ?')) {
         history.pushState({ n: pile.length }, ''); return;
       }
     }
     if (pile.length > 1) pile.pop();
-    if (['travail', 'prestation'].indexOf(pile[pile.length - 1].nom) < 0 && !estSousEcran(pile[pile.length - 1].nom)) t = null;
+    if (FORMULAIRES.indexOf(pile[pile.length - 1].nom) < 0 && !estSousEcran(pile[pile.length - 1].nom)) t = null;
     afficher();
   });
-  function estSousEcran(n) { return ['heures', 'client', 'nouveau_client', 'tracteur', 'outil', 'quantite', 'option', 'parcelles', 'nouvelle_parcelle', 'produits', 'produits_cat', 'remarque', 'photos'].indexOf(n) >= 0; }
+  function estSousEcran(n) { return ['heures', 'client', 'nouveau_client', 'tracteur', 'outil', 'quantite', 'option', 'parcelles', 'nouvelle_parcelle', 'produits', 'produits_cat', 'remarque', 'photos', 'materiel'].indexOf(n) >= 0; }
   function ecran() { return pile[pile.length - 1]; }
 
   /* ================= Affichage ================= */
@@ -424,7 +503,7 @@
       (ecran().volet ? voletNouveau() : '');
   };
   function voletNouveau() {
-    var choix = [['travail', 'Travail', true], ['entretien', 'Entretien', false], ['prestation', 'Prestation', true], ['plein', 'Plein carburant', false]];
+    var choix = [['travail', 'Travail', true], ['entretien', 'Entretien', !!(L && L.entretiens_types)], ['prestation', 'Prestation', true], ['plein', 'Plein carburant', !!(L && L.citernes && L.citernes.length)]];
     if (PEUT_DEVIS) choix.push(['devis', 'Devis', false]);
     return '<div class="m-voile" data-a="fermer_volet"></div><div class="m-volet" role="dialog" aria-label="Nouveau">' +
       choix.map(function (c) { return '<button class="gros-bouton' + (c[0] === 'travail' ? ' gros-bouton-jaune' : '') + '"' + (c[2] ? ' data-a="nouveau_' + c[0] + '"' : ' disabled') + '>' + esc(c[1]) + (c[2] ? '' : ' <span class="m-bientot">bientôt</span>') + '</button>'; }).join('') +
@@ -494,6 +573,65 @@
     return h;
   };
 
+  vues.entretien = function () {
+    var m = materielDe(t.materiel); var d = dureeMin(t);
+    var h = entete('Entretien', badge(t)) + bandeauMessage();
+    if (t.erreur) h += '<p class="m-message m-message-erreur">' + esc(t.erreur) + '</p>';
+    var heures = esc(jourTexte(t.date)) + ' · ' + esc(t.debut || '?') + ' → ' + (t.fin ? esc(t.fin) : '<span class="m-rouge">fin ?</span>') + (d != null && !finAvantDebut(t) ? ' · ' + dureeTexte(d) : '');
+    if (finAvantDebut(t)) heures += '<br><span class="m-rouge">La fin est avant le début</span>';
+    h += '<div class="m-lignes">';
+    h += ligne('heures', 'Heures', heures, !t.debut || !t.fin || finAvantDebut(t));
+    h += ligne('materiel', 'Matériel', m ? esc(m.nom) : '', !m);
+    if (m && m.sorte === 'tracteur') h += '<label class="m-etiquette">Compteur (h)<input class="m-input" inputmode="decimal" value="' + esc(t.compteur) + '" data-champ="compteur" placeholder="facultatif"></label>';
+    h += '</div><p class="m-etiquette" id="m-type-titre">Type' + (!t.type_id ? ' <span class="m-rouge">à choisir</span>' : '') + '</p><div class="m-liste" role="group" aria-labelledby="m-type-titre">';
+    var plan = planDe(t.materiel);
+    var types = (L.entretiens_types || []).slice().sort(function (a, b) {
+      var pa = plan.filter(function (p) { return p.type_id === a.id; })[0], pb = plan.filter(function (p) { return p.type_id === b.id; })[0];
+      var rang = function (p) { return p ? (p.du ? 0 : p.bientot ? 1 : 2) : 3; };
+      return rang(pa) - rang(pb);
+    });
+    types.forEach(function (x) {
+      var p = plan.filter(function (y) { return y.type_id === x.id; })[0];
+      h += '<button class="m-choix' + (t.type_id === x.id ? ' m-actif' : '') + '" data-a="choisir_type_entretien" data-id="' + x.id + '">' + esc(x.nom) +
+        (p && p.du ? ' <span class="m-sous m-rouge">dû</span>' : p && p.bientot ? ' <span class="m-sous">bientôt</span>' : p ? ' <span class="m-sous">au plan</span>' : '') + '</button>';
+    });
+    h += '</div><div class="m-lignes" style="margin-top:12px">';
+    h += ligne('produits', 'Produits', t.produits.length ? t.produits.map(function (p) { return esc(p.nom) + (p.total != null ? ' ' + nbLibre(p.total) : ''); }).join(', ') : '', false);
+    h += ligne('remarque', 'Remarque', t.remarque ? esc(t.remarque.length > 60 ? t.remarque.slice(0, 60) + '…' : t.remarque) : '', false);
+    h += '</div><div class="m-bas"><button class="m-bouton m-bouton-jaune" data-a="valider">Valider</button></div>';
+    return h;
+  };
+  vues.materiel = function () {
+    var h = entete('Matériel') + '<p class="m-etiquette">Tracteurs</p><div class="m-liste">';
+    L.tracteurs.forEach(function (x) {
+      var cle = 'tracteur:' + x.id; var du = planDe(cle).some(function (p) { return p.du; });
+      h += '<button class="m-choix' + (t.materiel === cle ? ' m-actif' : '') + '" data-a="choisir_materiel" data-val="' + cle + '">' + esc(x.nom) + (x.recent ? ' <span class="m-sous">récent</span>' : '') + (du ? ' <span class="m-sous m-rouge">entretien dû</span>' : '') + '</button>';
+    });
+    h += '</div><p class="m-etiquette">Outils</p><div class="m-liste">';
+    L.outils.forEach(function (x) {
+      var cle = 'outil:' + x.id; var du = planDe(cle).some(function (p) { return p.du; });
+      h += '<button class="m-choix' + (t.materiel === cle ? ' m-actif' : '') + '" data-a="choisir_materiel" data-val="' + cle + '">' + esc(x.nom) + (du ? ' <span class="m-sous m-rouge">entretien dû</span>' : '') + '</button>';
+    });
+    return h + '</div>';
+  };
+  vues.plein = function () {
+    var auj = dateIso(new Date()); var hier = dateIso(new Date(Date.now() - 86400000)); var tr = tracteur(t.tracteur_id);
+    var h = entete('Plein carburant', badge(t)) + bandeauMessage();
+    if (t.erreur) h += '<p class="m-message m-message-erreur">' + esc(t.erreur) + '</p>';
+    h += '<div class="m-choix-ligne">' +
+      '<button class="m-bouton' + (t.date === auj ? ' m-actif' : '') + '" data-a="date" data-val="' + auj + '">Aujourd\'hui</button>' +
+      '<button class="m-bouton' + (t.date === hier ? ' m-actif' : '') + '" data-a="date" data-val="' + hier + '">Hier</button>' +
+      '<label class="m-bouton m-date' + (t.date !== auj && t.date !== hier ? ' m-actif' : '') + '">' + (t.date !== auj && t.date !== hier ? dateFr(t.date) : 'Autre date') +
+      '<input type="date" class="m-date-input" value="' + esc(t.date) + '" max="' + auj + '" data-champ="date"></label></div>';
+    h += '<div class="m-lignes" style="margin-top:12px">' + ligne('tracteur', 'Tracteur', tr ? esc(tr.nom) : '', !tr) + '</div>';
+    h += '<label class="m-etiquette">Litres<input id="p-litres" class="m-input m-input-heure" inputmode="decimal" value="' + esc(t.litres) + '" data-champ="litres" placeholder="0"></label>';
+    h += '<p class="m-etiquette" id="m-citerne-titre">Citerne' + (!t.citerne_id ? ' <span class="m-rouge">à choisir</span>' : '') + '</p><div class="m-liste" role="group" aria-labelledby="m-citerne-titre">';
+    (L.citernes || []).forEach(function (c) { h += '<button class="m-choix' + (t.citerne_id === c.id ? ' m-actif' : '') + '" data-a="choisir_citerne" data-id="' + c.id + '">' + esc(c.nom) + ' <span class="m-sous">' + esc(c.carburant) + '</span></button>'; });
+    h += '</div><label class="m-etiquette">Compteur (h) <span class="m-doux">conseillé, pour la consommation</span><input class="m-input" inputmode="decimal" value="' + esc(t.compteur) + '" data-champ="compteur"></label>';
+    h += '<div class="m-bas"><button class="m-bouton m-bouton-jaune" data-a="valider">Valider</button></div>';
+    return h;
+  };
+
   vues.heures = function () {
     var d = dureeMin(t); var auj = dateIso(new Date()); var hier = dateIso(new Date(Date.now() - 86400000));
     var heure = function (nom, val) {
@@ -503,7 +641,7 @@
         '<button class="m-bouton m-petit" data-a="decaler" data-champ="' + nom + '" data-min="15">+15 min</button></div>' +
         '<button class="m-bouton m-maintenant" data-a="maintenant" data-champ="' + nom + '">Maintenant</button></div>';
     };
-    var totalArrets = Object.keys(t.arrets).reduce(function (s, k) { return s + t.arrets[k]; }, 0);
+    var totalArrets = Object.keys(t.arrets || {}).reduce(function (s, k) { return s + t.arrets[k]; }, 0);
     var h = entete('Heures');
     h += '<div class="m-choix-ligne">' +
       '<button class="m-bouton' + (t.date === auj ? ' m-actif' : '') + '" data-a="date" data-val="' + auj + '">Aujourd\'hui</button>' +
@@ -513,6 +651,7 @@
     h += heure('debut', t.debut) + heure('fin', t.fin);
     h += '<label class="m-case"><input type="checkbox" data-champ="fin_lendemain"' + (t.fin_lendemain ? ' checked' : '') + '> Fin le lendemain (travail de nuit)</label>';
     if (finAvantDebut(t)) h += '<p class="m-message m-message-erreur">La fin est avant le début.</p>';
+    if (t.type === 'travail') {
     h += '<details class="m-details" data-details="arrets"' + (totalArrets || ecran().arrets ? ' open' : '') + '><summary class="m-ligne"><span class="m-ligne-nom">Arrêts</span><span class="m-ligne-val">' + (totalArrets ? dureeTexte(totalArrets) : 'aucun') + '</span></summary>';
     Object.keys(L.arrets).forEach(function (k) {
       h += '<div class="m-arret"><span>' + esc(L.arrets[k]) + '</span><button class="m-bouton m-petit" data-a="arret" data-k="' + k + '" data-min="-15">−15</button><strong>' + dureeTexte(t.arrets[k]) + '</strong><button class="m-bouton m-petit" data-a="arret" data-k="' + k + '" data-min="15">+15</button></div>';
@@ -521,6 +660,7 @@
     h += '<details class="m-details" data-details="compteur"' + (t.compteur_debut || t.compteur_fin || ecran().compteur ? ' open' : '') + '><summary class="m-ligne"><span class="m-ligne-nom">Compteur</span><span class="m-ligne-val">' + (t.compteur_debut || t.compteur_fin ? esc(t.compteur_debut) + ' → ' + esc(t.compteur_fin) : '<span class="m-doux">facultatif</span>') + '</span></summary>' +
       '<div class="m-deux"><label class="m-etiquette">Début<input class="m-input" inputmode="decimal" value="' + esc(t.compteur_debut) + '" data-champ="compteur_debut"></label>' +
       '<label class="m-etiquette">Fin<input class="m-input" inputmode="decimal" value="' + esc(t.compteur_fin) + '" data-champ="compteur_fin"></label></div></details>';
+    }
     h += '<p class="m-duree" aria-live="polite">' + (d != null && !finAvantDebut(t) ? dureeTexte(d) : '–') + '</p>';
     h += '<div class="m-bas"><button class="m-bouton m-bouton-jaune" data-a="retour">OK</button></div>';
     return h;
@@ -683,12 +823,14 @@
     if (!elements.length) h += '<p class="m-doux">Rien en cours.</p>';
     elements.forEach(function (e) {
       var m = manques(e); var c = clientDe(e); var o = outil(e.outil_id);
-      var attente = e.etat !== 'en_cours'; var presta = e.type === 'prestation'; var dp = presta ? dureeMin(e) : null;
+      var attente = e.etat !== 'en_cours'; var presta = e.type === 'prestation'; var dp = presta ? dureeMin(e) : null; var rs = resume(e);
       h += '<article class="m-carte ' + (attente ? 'm-carte-attente' : m.length ? 'm-carte-rouge' : 'm-carte-verte') + '">' +
         '<button class="m-carte-corps" data-a="ouvrir_element" data-id="' + esc(e.uuid) + '"' + (attente ? ' disabled' : '') + '>' +
         (presta ? '<span class="m-carte-type">Prestation</span><strong>Ma journée</strong><span>' + (dp != null && !finAvantDebut(e) ? esc(dureeTexte(dp)) : '') + '</span>'
+          : e.type === 'entretien' ? '<span class="m-carte-type">Entretien</span><strong>' + esc(rs.client.replace(/^Entretien /, '') || 'Matériel ?') + '</strong><span>' + esc(rs.outil || 'Type ?') + '</span>'
+          : e.type === 'plein' ? '<span class="m-carte-type">Plein</span><strong>' + esc(rs.client.replace(/^Plein /, '') || 'Tracteur ?') + '</strong><span>' + esc(rs.outil) + '</span>'
           : '<span class="m-carte-type">Travail</span><strong>' + esc(c ? c.nom : 'Client ?') + '</strong><span>' + esc(o ? o.nom : 'Outil ?') + '</span>') +
-        '<span class="m-sous">' + esc(jourTexte(e.date)) + ' · ' + esc(e.debut || '?') + ' → ' + esc(e.fin || '?') + '</span>' +
+        '<span class="m-sous">' + esc(jourTexte(e.date)) + (e.type === 'plein' ? '' : ' · ' + esc(e.debut || '?') + ' → ' + esc(e.fin || '?')) + '</span>' +
         (attente ? '<span class="m-attente">⏱ partira au retour du réseau</span>' : m.length ? '<span class="m-manque">Manque : ' + esc(m.join(', ')) + '</span>' : '<span class="m-pret">Prêt</span>') +
         (e.erreur ? '<span class="m-manque">' + esc(e.erreur) + '</span>' : '') + '</button>' +
         '<div class="m-carte-actions">' +
@@ -701,7 +843,7 @@
       : envoyesLocaux.map(function (x) { return x.resume; });
     h += '<h2 class="m-titre">Envoyés ces 7 derniers jours</h2>';
     h += env.length ? '<ul class="m-envoyes">' + env.map(function (x) {
-      return '<li><strong>' + esc(x.client) + '</strong> · ' + esc(x.outil) + '<span class="m-sous">' + esc(dateFr(x.date)) + ' · ' + esc(x.debut) + ' → ' + esc(x.fin) + (x.statut === 'valide' ? ' · validé' : '') + '</span></li>';
+      return '<li><strong>' + esc(x.client) + '</strong> · ' + esc(x.outil) + '<span class="m-sous">' + esc(dateFr(x.date)) + (x.fin ? ' · ' + esc(x.debut) + ' → ' + esc(x.fin) : '') + (x.statut === 'valide' ? ' · validé' : '') + '</span></li>';
     }).join('') + '</ul>' : '<p class="m-doux">Rien cette semaine.</p>';
     return h;
   };
@@ -717,7 +859,7 @@
   /* ================= Actions ================= */
   function editer(e) {
     t = JSON.parse(JSON.stringify(e)); tAvant = JSON.stringify(t);
-    ouvrir(e.type === 'prestation' ? 'prestation' : 'travail', { existant: elements.some(function (x) { return x.uuid === e.uuid; }) });
+    ouvrir(FORMULAIRES.indexOf(e.type) >= 0 ? e.type : 'travail', { existant: elements.some(function (x) { return x.uuid === e.uuid; }) });
   }
   function choisirClient(cle) {
     var c = clientsTous().filter(function (x) { return x.cle === cle; })[0];
@@ -756,6 +898,20 @@
       case 'nouveau_prestation':
         if (!L) { window.alert('Les listes ne sont pas encore sur le téléphone. Connectez-vous une fois au réseau.'); return; }
         ecran().volet = false; t = nouvellePrestation(); tAvant = JSON.stringify(t); ouvrir('prestation', { existant: false }); break;
+      case 'nouveau_entretien': case 'nouveau_plein':
+        if (!L) { window.alert('Les listes ne sont pas encore sur le téléphone. Connectez-vous une fois au réseau.'); return; }
+        ecran().volet = false; t = a === 'nouveau_entretien' ? nouvelEntretien() : nouveauPlein(); tAvant = JSON.stringify(t);
+        ouvrir(t.type, { existant: false });
+        if (t.type === 'plein') setTimeout(function () { var i = document.getElementById('p-litres'); if (i) i.focus(); }, 50);
+        break;
+      case 'materiel': ouvrir('materiel'); break;
+      case 'choisir_materiel': {
+        var cle = b.getAttribute('data-val');
+        if (t.materiel !== cle) { t.materiel = cle; t.compteur = compteurConnu(cle); produitsHabituels(t); }
+        retour(); break;
+      }
+      case 'choisir_type_entretien': t.type_id = +id; produitsHabituels(t); afficher(); break;
+      case 'choisir_citerne': t.citerne_id = +id; afficher(); break;
       case 'encours': ouvrir('encours'); break;
       case 'heures': case 'client': case 'tracteur': case 'outil': case 'produits': case 'remarque': case 'photos':
         ouvrir(a); break;
@@ -784,6 +940,7 @@
       }
       case 'choisir_tracteur': {
         t.tracteur_id = id ? +id : null;
+        if (t.type === 'plein') { t.compteur = compteurConnu('tracteur:' + t.tracteur_id); retour(); break; }
         var tr = tracteur(t.tracteur_id);
         if (tr && tr.outil_habituel_id && !t.outil_id && outil(tr.outil_habituel_id)) { t.outil_id = tr.outil_habituel_id; optionsParDefaut(t); }
         retour(); break;
@@ -877,7 +1034,12 @@
   racine.addEventListener('input', function (ev) {
     var el = ev.target; var ch = el.getAttribute('data-champ');
     if (ch === 'recherche') { ecran().q = el.value; afficher(); return; }
-    if (ch === 'compteur_debut' || ch === 'compteur_fin') { t[ch] = el.value; return; }
+    if (ch === 'compteur_debut' || ch === 'compteur_fin' || ch === 'compteur') { t[ch] = el.value; return; }
+    if (ch === 'litres') {
+      t.litres = el.value;
+      var bd = racine.querySelector('.m-entete .m-etat'); if (bd) bd.outerHTML = badge(t);   // le badge suit sans redessiner (le clavier reste ouvert)
+      return;
+    }
     if (ch === 'remarque') { t.remarque = el.value.slice(0, 5000); return; }
     if (ch === 'commentaire') { t.commentaire = el.value.slice(0, 2000); return; }
     if (ch === 'quantite') {

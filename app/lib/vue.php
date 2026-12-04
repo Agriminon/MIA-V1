@@ -41,12 +41,18 @@ function menu_manager(): array
     } catch (Throwable) {
         // la table releves arrive avec la fiche 10
     }
+    $materiel = 0;
+    try {
+        $materiel = (int)valeur("SELECT (SELECT COUNT(*) FROM entretiens WHERE statut = 'a_valider' AND archive_le IS NULL) + (SELECT COUNT(*) FROM pleins WHERE statut = 'a_valider' AND archive_le IS NULL)");
+    } catch (Throwable) {
+        // les tables entretiens et pleins arrivent avec la fiche 11
+    }
     return [
         ['cle' => 'accueil',    'titre' => 'Accueil',                 'page' => 'accueil'],
         ['cle' => 'travaux',    'titre' => 'Travaux',                 'page' => 'travaux', 'badge' => $aValider],
         ['cle' => 'planning',   'titre' => 'Planning',                'page' => 'planning'],
         ['cle' => 'clients',    'titre' => 'Clients et parcelles',    'page' => 'clients'],
-        ['cle' => 'materiel',   'titre' => 'Matériel',                'page' => 'materiel'],
+        ['cle' => 'materiel',   'titre' => 'Matériel',                'page' => 'materiel', 'badge' => $materiel],
         ['cle' => 'personnel',  'titre' => 'Personnel et heures',     'page' => 'personnel', 'badge' => $releves],
         ['cle' => 'stocks',     'titre' => 'Stocks',                  'page' => 'stocks'],
         ['cle' => 'proforma',   'titre' => 'Pro forma et devis',      'page' => 'proforma'],
@@ -84,9 +90,13 @@ function sous_menu_clients(string $actif): string
 function sous_menu_materiel(string $actif): string
 {
     $html = '<nav class="filtres" aria-label="Matériel">';
-    foreach (['tracteurs' => 'Tracteurs', 'outils' => 'Outils'] as $p => $t) {
+    $pages = ['tracteurs' => 'Tracteurs', 'outils' => 'Outils', 'entretiens' => 'Entretiens', 'pleins' => 'Pleins'];
+    foreach ($pages as $p => $t) {
         if ($p === 'outils' && !table_existe('outils')) continue;
-        $html .= '<a class="filtre' . ($actif === $p ? ' actif' : '') . '" href="' . e(url($p)) . '">' . e($t) . '</a>';
+        if (in_array($p, ['entretiens', 'pleins'], true) && (!table_existe($p) || !peut($p))) continue;
+        $nb = 0;
+        if ($p === 'entretiens' || $p === 'pleins') $nb = (int)valeur("SELECT COUNT(*) FROM $p WHERE statut = 'a_valider' AND archive_le IS NULL");
+        $html .= '<a class="filtre' . ($actif === $p ? ' actif' : '') . '" href="' . e(url($p)) . '">' . e($t) . ($nb ? ' <span class="badge">' . $nb . '</span>' : '') . '</a>';
     }
     return $html . '</nav>';
 }

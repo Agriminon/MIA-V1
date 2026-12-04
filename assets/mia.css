@@ -341,3 +341,13 @@ input.modifie, select.modifie { border-color: var(--texte) !important; }
 .etiquette-orange { background: var(--orange); color: var(--texte); }
 .ligne-alerte td { background: #FFF6DC; }
 .petit-lien { font-size: 13px; text-decoration: underline; width: auto; }
+
+/* Fiche 11 : plan d'entretien */
+.cases-colonnes { columns: 3 220px; column-gap: 24px; }
+.cases-colonnes .case { display: flex; gap: 8px; align-items: center; min-height: 36px; break-inside: avoid; }
+.cases-colonnes .case input { width: 18px; height: 18px; }
+.cases-colonnes p { break-after: avoid; }
+.plan-ligne-archive td { opacity: .55; }
+.liste-surveiller { list-style: none; padding: 0; margin: 0; }
+.liste-surveiller li { padding: 8px 0; border-bottom: 1px solid var(--bord, #e5e2da); }
+.liste-surveiller li:last-child { border-bottom: 0; }
