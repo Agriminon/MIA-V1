@@ -31,7 +31,7 @@ function champ(string $nom, string $libelle, array $valeurs, array $erreurs, arr
     $valeur = $options['valeur'] ?? ($valeurs[$nom] ?? '');
     $requis = !empty($options['requis']);
     $erreur = $erreurs[$nom] ?? null;
-    $id = 'champ_' . $nom;
+    $id = $options['id'] ?? ('champ_' . $nom);
     $attrs = $options['attrs'] ?? '';
     $classe = 'champ' . ($erreur ? ' champ-erreur' : '');
 

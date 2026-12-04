@@ -175,3 +175,11 @@ body.mobile .flash { margin: 12px 16px 0; color: var(--texte); }
 .case-parcelle input { width: 22px; height: 22px; margin-top: 2px; flex-shrink: 0; }
 .case-parcelle:has(input:checked) { border-color: var(--texte); background: #FFFBD1; }
 tfoot td { border-top: 2px solid var(--texte); padding: 10px 8px; }
+.apercu-chauffeur { background: var(--anthracite); color: var(--clair); border-color: var(--anthracite); }
+.apercu-chauffeur .aide, .apercu-chauffeur .doux { color: var(--gris); }
+.apercu-lignes { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; max-width: 520px; }
+.apercu-ligne { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; padding: 10px 12px; border-radius: 10px; background: var(--anthracite-clair); border-left: 4px solid #55564F; }
+.apercu-obligatoire { border-left-color: var(--rouge-clair); }
+.tableau-formulaire input:not([type=checkbox]), .tableau-formulaire select { min-height: 40px; border: 1px solid var(--bord-fort); border-radius: 8px; padding: 4px 8px; font: inherit; width: 100%; min-width: 80px; background: #fff; }
+.tableau-formulaire input[type=checkbox] { width: 22px; height: 22px; }
+.ligne-erreur td { background: #FDE8E9; }

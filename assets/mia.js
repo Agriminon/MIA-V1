@@ -92,3 +92,11 @@
     maj();
   });
 })();
+
+// Bouton qui montre une ligne cachée (ex. « Ajouter une 4e quantité »).
+document.addEventListener('click', function (ev) {
+  var b = ev.target.closest('[data-montrer]');
+  if (!b) return;
+  document.querySelectorAll(b.getAttribute('data-montrer')).forEach(function (el) { el.hidden = false; });
+  b.hidden = true;
+});
