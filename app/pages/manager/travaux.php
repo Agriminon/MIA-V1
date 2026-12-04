@@ -22,6 +22,7 @@ if ($onglet === 'realises' && !isset($_GET['du']) && !isset($_GET['au'])) {
     $filtres['au'] = date('Y-m-t');
 }
 $donnees = ['onglet' => $onglet, 'f' => $filtres, 'travaux' => chercher_travaux($filtres)];
+if (($_GET['format'] ?? '') === 'csv') { require_once MIA_RACINE . '/app/lib/exports.php'; exporter_csv('travaux', colonnes_export('travaux'), $donnees['travaux']); }   // fiche 19
 if (!empty($_SERVER['HTTP_X_PARTIEL'])) { echo rendre('manager/travaux_tableau', $donnees); exit; }
 page('manager/travaux', $donnees + [
     'titre' => 'Travaux', 'menu_actif' => 'travaux', 'nb_a_valider' => nb_a_valider(),

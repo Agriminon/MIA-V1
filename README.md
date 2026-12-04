@@ -62,7 +62,7 @@ Elles viennent des fiches de fonctions :
 | 16 | Stocks | ✅ |
 | 17 | Pro forma et documents (partie A : pro forma ; partie B factures définitives à venir) | ✅ partie A |
 | 18 | Accès client | ✅ |
-| 19 | Karnott, exports, carte | à faire |
+| 19 | Karnott, exports, carte | ✅ (Karnott par import de fichier, en attendant leur accès) |
 | 20 | Import LÉA | à faire |
 
 ## Tests automatiques

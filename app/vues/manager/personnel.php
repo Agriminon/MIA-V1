@@ -1,4 +1,5 @@
 <header class="entete"><h1>Personnel et heures</h1>
+  <?php require_once MIA_RACINE . '/app/lib/exports.php'; ?><?= bouton_export() ?><a class="bouton" href="<?= e(url('statistiques')) ?>">Heures par ouvrier</a>
   <?php if (peut('personnel', 'ajouter')): ?><a class="bouton bouton-jaune" href="<?= e(url('personne-modifier')) ?>">Nouvelle personne</a><?php endif; ?></header>
 <?php if (table_existe('releves')) { require_once MIA_RACINE . '/app/lib/releves.php'; echo sous_menu_personnel('personnel'); } ?>
 <section class="carte">

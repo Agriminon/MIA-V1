@@ -91,6 +91,8 @@ $info = fn($v) => $v !== null && $v !== '' ? e($v) : '<span class="doux">—</sp
     <?= rendre('manager/client_parcelles', ['c' => $c, 'parcelles' => $parcelles]) ?>
   <?php endif; ?>
 <?php elseif ($onglet === 'travaux'): ?><?= rendre('partiels/travaux_fiche', ['travaux' => $travaux]) ?>
+<?php elseif ($onglet === 'statistiques'): ?>
+  <?= rendre('partiels/statistiques', ['fiche' => 'client', 'id' => (int)$id]) ?>
 <?php elseif ($onglet === 'travaux' || $onglet === 'statistiques'): ?>
   <section class="carte"><p class="vide">Les statistiques arrivent avec une prochaine fiche.</p></section>
 <?php elseif ($onglet === 'acces'): ?>

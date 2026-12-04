@@ -1,6 +1,7 @@
 <?php require_once MIA_RACINE . '/app/lib/parcelles.php'; ?>
 <header class="entete">
   <h1>Clients et parcelles</h1>
+  <?php require_once MIA_RACINE . '/app/lib/exports.php'; ?><?= bouton_export() ?>
   <?php if (peut('parcelles', 'ajouter')): ?><a class="bouton bouton-jaune" href="<?= e(url('assolement-modifier', array_filter(['client_id' => $clientId]))) ?>">Nouvel assolement</a><?php endif; ?>
 </header>
 <?= sous_menu_clients('assolements') ?>

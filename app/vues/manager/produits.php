@@ -1,5 +1,6 @@
 <?php require_once MIA_RACINE . '/app/lib/produits.php'; ?>
 <header class="entete"><h1>Stocks</h1>
+  <?php require_once MIA_RACINE . '/app/lib/exports.php'; ?><?= bouton_export() ?>
   <?php if (peut('produits', 'ajouter')): ?><a class="bouton bouton-jaune" href="<?= e(url('produit-modifier', array_filter(['categorie' => $categorie]))) ?>">Nouveau produit</a><?php endif; ?></header>
 <?= sous_menu_stocks('stocks') ?>
 <section class="carte">

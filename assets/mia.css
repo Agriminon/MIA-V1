@@ -477,3 +477,4 @@ body.espace-client { background: var(--fond, #F4F2EC); margin: 0; }
 .ec-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
 .ec-stats div { background: #fff; border: 1px solid var(--bord, #E2E0D8); border-radius: 12px; padding: 10px 12px; }
 .ec-stats strong { display: block; font-size: 22px; }
+.entete .bouton-export { margin-left: auto; }

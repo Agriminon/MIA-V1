@@ -83,6 +83,8 @@ $v = $_POST ?? [];
   </section>
 </div>
 <?php elseif ($onglet === 'travaux'): ?><?= rendre('partiels/travaux_fiche', ['travaux' => $travaux]) ?>
+<?php elseif ($onglet === 'statistiques'): ?>
+  <?= rendre('partiels/statistiques', ['fiche' => 'personne', 'id' => (int)$p['id']]) ?>
 <?php elseif (in_array($onglet, ['travaux', 'heures', 'statistiques'], true)): ?>
   <section class="carte"><p class="vide"><?= $onglet === 'heures' ? 'Les relevés d\'heures arrivent avec la fiche 10.' : 'Les statistiques arrivent avec une prochaine fiche.' ?></p></section>
 <?php elseif ($onglet === 'notes'): ?><?= rendre('partiels/notes', ['notes' => $notes, 'module' => 'personnel']) ?>

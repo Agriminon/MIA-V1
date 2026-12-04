@@ -1,5 +1,6 @@
 <header class="entete">
   <h1>Clients et parcelles</h1>
+  <?php require_once MIA_RACINE . '/app/lib/exports.php'; ?><?= bouton_export() ?><?php if (peut('parcelles')): ?><a class="bouton" href="<?= e(url('carte-kml', array_filter(['client_id' => $filtres['client_id']]))) ?>">Exporter la carte</a><?php endif; ?>
   <?php if (peut('parcelles', 'ajouter')): ?>
     <a class="bouton bouton-jaune" href="<?= e(url('parcelle-modifier', array_filter(['client_id' => $filtres['client_id']]))) ?>">Nouvelle parcelle</a>
   <?php endif; ?>

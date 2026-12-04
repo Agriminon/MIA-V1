@@ -171,6 +171,8 @@ $peutPrix = !$o['archive_le'] && (peut('prix', 'modifier') || peut('outils', 'mo
 
 <?php elseif ($onglet === 'travaux'): ?><?= rendre('partiels/travaux_fiche', ['travaux' => $travaux]) ?>
 <?php elseif ($onglet === 'entretiens' && isset($entretiensMateriel)): ?><?= $entretiensMateriel ? rendre('partiels/entretiens_materiel', $entretiensMateriel) : '<section class="carte"><p class="vide">Vous n\'avez pas accès aux entretiens.</p></section>' ?>
+<?php elseif ($onglet === 'statistiques'): ?>
+  <?= rendre('partiels/statistiques', ['fiche' => 'outil', 'id' => (int)$o['id']]) ?>
 <?php elseif (in_array($onglet, ['entretiens', 'travaux', 'statistiques'], true)): ?>
   <section class="carte"><p class="vide"><?= $onglet === 'entretiens' ? 'Les entretiens arrivent avec la fiche 11.' : 'Les statistiques arrivent avec une prochaine fiche.' ?></p></section>
 <?php elseif ($onglet === 'notes'): ?><?= rendre('partiels/notes', ['notes' => $notes, 'module' => 'outils']) ?>

@@ -1,4 +1,5 @@
 <header class="entete"><h1>Stocks</h1>
+  <?php require_once MIA_RACINE . '/app/lib/exports.php'; ?><?= bouton_export() ?>
   <?php if (peut('produits', 'ajouter')): ?><a class="bouton bouton-jaune" href="<?= e(url('stock-mouvement', ['type' => $type])) ?>"><?= $type === 'sortie' ? 'Nouvelle sortie' : 'Nouvelle entrée' ?></a><?php endif; ?></header>
 <?= sous_menu_stocks($page) ?>
 <section class="carte">

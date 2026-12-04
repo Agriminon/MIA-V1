@@ -1,4 +1,5 @@
 <header class="entete"><h1>Matériel</h1>
+  <?php require_once MIA_RACINE . '/app/lib/exports.php'; ?><?= bouton_export() ?>
   <?php if (peut('tracteurs', 'ajouter')): ?><a class="bouton bouton-jaune" href="<?= e(url('tracteur-modifier')) ?>">Nouveau tracteur</a><?php endif; ?></header>
 <?= sous_menu_materiel('tracteurs') ?>
 <section class="carte">

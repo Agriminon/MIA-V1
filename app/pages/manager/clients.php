@@ -12,6 +12,7 @@ $clients = chercher_clients($q, $filtre, $tri, $sens);
 $nbNouveaux = (int)valeur('SELECT COUNT(*) FROM clients WHERE nouveau = 1 AND archive_le IS NULL');
 
 $donnees = compact('q', 'filtre', 'tri', 'sens', 'clients', 'nbNouveaux');
+if (($_GET['format'] ?? '') === 'csv') { require_once MIA_RACINE . '/app/lib/exports.php'; exporter_csv('clients', colonnes_export('clients'), $clients); }   // fiche 19
 if (!empty($_SERVER['HTTP_X_PARTIEL'])) {
     echo rendre('manager/clients_tableau', $donnees);
     exit;

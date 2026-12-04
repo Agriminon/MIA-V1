@@ -174,6 +174,9 @@ $haCoches = array_sum(array_map(fn($p) => (float)$p['surface_ha'], $parcellesCoc
         <div class="champ"><label for="a_<?= $k ?>"><?= e($l) ?> (min)</label><input id="a_<?= $k ?>" type="number" min="0" max="1440" step="5" name="<?= $k ?>_min" value="<?= (int)$val($k . '_min') ?>"<?= $k === 'pause' ? ' data-heure="pause"' : '' ?>></div>
       <?php endforeach; ?>
       <div class="champ"><span class="etiquette-champ">Durée (fin − début − pause)</span><strong class="duree-calculee" data-duree><?= e(duree_fr($t ? ($t['duree_min'] !== null ? (int)$t['duree_min'] : null) : null)) ?></strong></div>
+      <?php if ($t && table_existe('boitiers_activites')): require_once MIA_RACINE . '/app/lib/karnott.php'; $k = karnott_travail($t); if ($k): ?>
+      <div class="champ"><span class="etiquette-champ">Karnott (pour comparer)</span><span>Karnott : <?= e(substr($k['debut'], 11, 5)) ?> → <?= e(substr($k['fin'], 11, 5)) ?><?= $k['surface'] ? ' · ' . e(nombre_fr($k['surface'])) . ' ha' : '' ?></span></div>
+      <?php endif; endif; ?>
       <div class="champ"><label for="compteur_debut">Compteur début (h)</label><input id="compteur_debut" name="compteur_debut" inputmode="decimal" value="<?= $val('compteur_debut') !== null ? e(nombre_fr($val('compteur_debut'), 1)) : '' ?>"></div>
       <div class="champ"><label for="compteur_fin">Compteur fin (h)</label><input id="compteur_fin" name="compteur_fin" inputmode="decimal" value="<?= $val('compteur_fin') !== null ? e(nombre_fr($val('compteur_fin'), 1)) : '' ?>"></div>
     </div>

@@ -3,6 +3,7 @@
   <div class="boutons" style="justify-content:space-between;margin-bottom:10px">
     <h2 style="margin:0">Parcelles</h2>
     <div class="boutons">
+      <?php if ($parcelles): ?><a class="bouton" href="<?= e(url('carte-kml', ['client_id' => $c['id']])) ?>">Exporter la carte</a><?php endif; ?>
       <?php if (peut('parcelles', 'ajouter')): ?>
         <a class="bouton bouton-jaune" href="<?= e(url('parcelle-modifier', ['client_id' => $c['id']])) ?>">Nouvelle parcelle</a>
         <a class="bouton" href="<?= e(url('assolement-modifier', ['client_id' => $c['id']])) ?>">Nouvel assolement</a>
