@@ -108,11 +108,11 @@ function donnees_accueil(): array
     if (peut('travaux_a_valider')) $c['a_valider'] = ['titre' => 'Travaux à valider', 'nb' => nb_a_valider(), 'url' => url('travaux'), 'alerte' => true];
     if (peut('travaux_realises')) $c['a_facturer'] = ['titre' => 'Travaux à facturer', 'url' => url('travaux', ['onglet' => 'realises', 'facturation' => 'a_facturer']),
         'nb' => (int)valeur("SELECT COUNT(*) FROM travaux WHERE statut = 'valide' AND statut_facturation = 'a_facturer' AND archive_le IS NULL")];
-    if (peut('proforma')) $c['proforma'] = ['titre' => 'Pro forma à envoyer', 'url' => url('proforma'),
+    if (peut('proforma')) $c['proforma'] = ['titre' => 'Pro forma à envoyer', 'url' => url('pro-formas', ['statut' => 'a_envoyer']),
         'nb' => table_existe('pro_formas') ? (int)valeur("SELECT COUNT(*) FROM pro_formas WHERE statut = 'brouillon' AND archive_le IS NULL") : 0];   // fiche 17
     if (table_existe('devis') && peut('devis')) {
         require_once MIA_RACINE . '/app/lib/devis.php';
-        $c['devis'] = ['titre' => 'Devis reçus des chauffeurs', 'nb' => nb_devis_recus(), 'url' => url('proforma', ['statut' => 'recu'])];
+        $c['devis'] = ['titre' => 'Devis reçus des chauffeurs', 'nb' => nb_devis_recus(), 'url' => url('devis-liste', ['statut' => 'recu'])];
     }
     $travaux = peut('travaux_a_valider') ? lignes("SELECT t.id, t.date_debut, t.remarque, o.nom AS outil_nom, tr.nom AS tracteur_nom, c.nom AS client_nom, c.nouveau AS client_nouveau,
                     p.initiales AS ouvrier_initiales, p.prenom AS ouvrier_prenom,

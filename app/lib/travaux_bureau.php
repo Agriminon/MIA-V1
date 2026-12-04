@@ -370,7 +370,7 @@ function valider_travail(int $id): array
 function devalider_travail(int $id): bool
 {
     $t = travail($id);
-    if (!$t || $t['statut'] !== 'valide' || $t['statut_facturation'] === 'facture') return false;
+    if (!$t || $t['statut'] !== 'valide' || in_array($t['statut_facturation'], ['facture', 'sur_pro_forma'], true)) return false;
     requete("UPDATE travaux SET statut = 'a_valider', valide_par = NULL, valide_le = NULL, statut_facturation = NULL, version = version + 1 WHERE id = ?", [$id]);
     noter_historique('travail', $id, 'devalidation');
     stock_travail($id);

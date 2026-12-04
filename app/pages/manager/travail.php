@@ -10,7 +10,7 @@ if (!$t) exiger('travaux_a_valider', 'ajouter');
 $module = module_travail($t);
 exiger($module, 'consulter');
 
-$modifiable = !$t || (!$t['archive_le'] && peut($module, 'modifier') && $t['statut_facturation'] !== 'facture' && $t['statut'] !== 'planifie');
+$modifiable = !$t || (!$t['archive_le'] && peut($module, 'modifier') && !in_array($t['statut_facturation'], ['facture', 'sur_pro_forma'], true) && $t['statut'] !== 'planifie');
 
 if (est_post()) {
     verifier_csrf();
@@ -26,7 +26,7 @@ if (est_post()) {
         exiger($module, 'supprimer');
         $motif = post_texte('motif', 200);
         if (!$motif) { flash('Donnez un motif pour archiver (doublon, travail annulé…).', 'erreur'); rediriger('travail', ['id' => $id]); }
-        if ($t['statut_facturation'] === 'facture') { flash('Ce travail est sur une facture : il ne peut pas être archivé.', 'erreur'); rediriger('travail', ['id' => $id]); }
+        if (in_array($t['statut_facturation'], ['facture', 'sur_pro_forma'], true)) { flash('Ce travail est sur une pro forma ou une facture : il ne peut pas être archivé.', 'erreur'); rediriger('travail', ['id' => $id]); }
         archiver_travail($id, $motif);
         flash('Travail archivé. Il reste visible dans « Archivés ».');
         rediriger('travaux', ['onglet' => $t['statut'] === 'valide' ? 'realises' : 'a_valider']);
@@ -47,7 +47,7 @@ if (est_post()) {
     if ($t && $action === 'devalider') {
         exiger('travaux_realises', 'modifier');
         $ok = devalider_travail($id);
-        flash($ok ? 'Le travail est revenu dans « À valider ».' : 'Ce travail ne peut pas être dévalidé (il est sur une facture).', $ok ? 'ok' : 'erreur');
+        flash($ok ? 'Le travail est revenu dans « À valider ».' : 'Ce travail ne peut pas être dévalidé (il est sur une pro forma ou une facture).', $ok ? 'ok' : 'erreur');
         rediriger('travail', ['id' => $id]);
     }
 

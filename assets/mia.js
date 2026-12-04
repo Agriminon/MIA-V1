@@ -223,11 +223,11 @@ document.addEventListener('change', function (ev) {
   function nombre(v) { v = String(v || '').replace(/\s/g, '').replace(',', '.'); return v === '' || isNaN(v) ? null : parseFloat(v); }
   t.addEventListener('input', function (ev) {
     var tr = ev.target.closest('tr'); if (!tr) return;
-    var q = tr.querySelector('[data-q]'), pu = tr.querySelector('[data-pu]'), out = tr.querySelector('[data-total]');
+    var q = tr.querySelector('[data-q]'), pu = tr.querySelector('[data-pu]'), out = tr.querySelector('[data-total]'), re = tr.querySelector('[data-remise]');
     if (!q || !pu || !out) return;
-    var a = nombre(q.value), b = nombre(pu.value);
+    var a = nombre(q.value), b = nombre(pu.value), r = re ? nombre(re.value) : null;
     if (b === null) { out.textContent = ''; return; }
-    var tot = Math.round((a === null ? 1 : a) * b * 100) / 100;
+    var tot = Math.round((a === null ? 1 : a) * b * (1 - Math.min(100, Math.max(0, r || 0)) / 100) * 100) / 100;
     out.textContent = tot.toLocaleString('fr-BE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
   });
 })();
@@ -381,3 +381,19 @@ document.querySelectorAll('[data-inventaire] tbody tr').forEach(function (tr) {
     sortie.className = 'nombre ' + (e < 0 ? 'texte-rouge' : '');
   });
 });
+
+// Fiche 17 : cocher les travaux d'une pro forma (tout cocher, total coché).
+(function () {
+  'use strict';
+  var f = document.querySelector('[data-pro-forma-creer]');
+  if (!f) return;
+  var tout = f.querySelector('[data-tout-cocher]'), sortie = f.querySelector('[data-total-coche]');
+  var cases = Array.prototype.slice.call(f.querySelectorAll('input[name="travaux[]"]'));
+  function maj() {
+    var t = 0; cases.forEach(function (c) { if (c.checked) t += parseFloat(c.getAttribute('data-total')) || 0; });
+    sortie.textContent = t.toLocaleString('fr-BE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
+    tout.checked = cases.every(function (c) { return c.checked; });
+  }
+  tout.addEventListener('change', function () { cases.forEach(function (c) { c.checked = tout.checked; }); maj(); });
+  cases.forEach(function (c) { c.addEventListener('change', maj); });
+})();
