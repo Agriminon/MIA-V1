@@ -37,7 +37,6 @@
     <dt>Heures dispo par jour</dt><dd><?= $t['heures_dispo_jour'] !== null ? e(nombre_fr($t['heures_dispo_jour'], 1)) . ' h' : $info(null) ?></dd>
     <dt>Outil habituel</dt><dd><?= $t['outil_habituel_id'] && $t['outil_habituel_nom'] ? '<a href="' . e(url('outil', ['id' => $t['outil_habituel_id']])) . '">' . e($t['outil_habituel_nom']) . '</a>' : $info(null) ?></dd>
     <dt>Surnoms</dt><dd><?= $t['surnoms'] ? nl2br(e($t['surnoms'])) : $info(null) ?></dd>
-    <dt>Boîtier connecté</dt><dd><?= $info($t['boitier_id']) ?></dd>
     <?php if (isset($prixSpeciaux)): ?>
     <dt>Prix spécial sur</dt><dd><?php if (!$prixSpeciaux): ?><span class="doux">aucun outil</span><?php else: foreach ($prixSpeciaux as $o): ?><a href="<?= e(url('outil', ['id' => $o['id'], 'onglet' => 'prix'])) ?>"><?= e($o['nom']) ?></a><br><?php endforeach; endif; ?></dd>
     <?php endif; ?>

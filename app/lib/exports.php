@@ -50,7 +50,7 @@ function colonnes_export(string $liste): array
         'personnel' => ['Prénom' => 'prenom', 'Nom' => 'nom', 'Initiales' => 'initiales', 'Fonction' => 'fonction', 'Téléphone' => 'telephone',
             'Accès' => fn($l) => $l['utilisateur_id'] ? (ROLES[$l['role']] ?? $l['role']) . ($l['actif'] ? '' : ' (désactivé)') : '', 'Dernière connexion' => $dt('derniere_connexion'), 'Archivé le' => $dt('archive_le')],
         'tracteurs' => ['Nom' => 'nom', 'Marque' => 'marque_nom', 'Modèle' => 'modele', 'Année' => 'annee', 'Compteur (h)' => $n('compteur_h', 1), 'État' => 'etat',
-            'Heures dispo par jour' => $n('heures_dispo_jour', 1), 'Boîtier' => 'boitier_id', 'Dernier travail' => $dt('dernier_travail'), 'Dernier chauffeur' => 'dernier_chauffeur', 'Archivé le' => $dt('archive_le')],
+            'Heures dispo par jour' => $n('heures_dispo_jour', 1), 'Dernier travail' => $dt('dernier_travail'), 'Dernier chauffeur' => 'dernier_chauffeur', 'Archivé le' => $dt('archive_le')],
         'outils' => ['Nom' => 'nom', 'Type de travail' => 'type_travail', 'Unités' => fn($l) => is_array($l['unites']) ? implode(', ', $l['unites']) : (string)$l['unites'], 'Prix de base' => $n('prix1'), 'Unité du prix' => 'unite1',
             'TVA réelle %' => $n('tva_reelle', 0), 'TVA forfait %' => $n('tva_forfait', 0), 'Statistiques seulement' => fn($l) => $l['stats_seulement'] ? 'oui' : '', 'Archivé le' => $dt('archive_le')],
         'parcelles' => ['Client' => 'client_nom', 'Parcelle' => 'nom', 'Numéro' => 'numero', 'Surface (ha)' => $n('surface_ha', 2), 'Culture actuelle' => 'culture_nom',
