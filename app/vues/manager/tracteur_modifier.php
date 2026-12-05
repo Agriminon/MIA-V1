@@ -17,7 +17,6 @@
     <?= champ('heures_dispo_jour', 'Heures disponibles par jour', $v, $erreurs, ['attrs' => 'inputmode="decimal"', 'valeur' => isset($v['heures_dispo_jour']) && $v['heures_dispo_jour'] !== null ? nombre_fr($v['heures_dispo_jour'], 1) : '', 'aide' => 'Pour le curseur de charge de l\'accueil.']) ?>
     <?php if ($outils): ?><?= champ('outil_habituel_id', 'Outil habituel', $v, $erreurs, ['type' => 'select', 'choix' => $outils, 'aide' => 'Proposé au chauffeur quand il choisit ce tracteur.']) ?><?php endif; ?>
     <?= champ('surnoms', 'Surnoms', $v, $erreurs, ['type' => 'textarea', 'aide' => 'Un par ligne (« le Puma », « le gros Fendt »).']) ?>
-    <?= champ('boitier_id', 'Boîtier connecté (Karnott)', $v, $erreurs, ['attrs' => 'maxlength="60"']) ?>
     <?= champ('commentaire', 'Commentaire', $v, $erreurs, ['type' => 'textarea']) ?>
   </div></fieldset>
   <div class="boutons"><button class="bouton bouton-jaune"><?= $avertissement ? 'Enregistrer quand même' : 'Enregistrer' ?></button><a class="bouton" href="<?= e($t ? url('tracteur', ['id' => $t['id']]) : url('tracteurs')) ?>">Annuler</a></div>

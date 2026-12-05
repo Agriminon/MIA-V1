@@ -34,7 +34,7 @@ if (est_post()) {
         $retour();
     }
     if ($action === 'supplement') {
-        $err = ajouter_supplement($id, (int)($_POST['index'] ?? -1));
+        $err = ajouter_supplement($id, (string)($_POST['sup_nom'] ?? ''), lire_nombre($_POST['sup_prix'] ?? ''));
         flash($err ?? 'Supplément ajouté.', $err ? 'erreur' : 'ok');
         $retour();
     }
@@ -61,6 +61,6 @@ if (est_post()) {
 $lignes = lignes_pro_forma($id);
 page('manager/pro_forma', [
     'titre' => 'Pro forma ' . $id, 'menu_actif' => 'proforma', 'pf' => $pf, 'modifiable' => $modifiable, 'lignes' => $lignes,
-    'totaux' => totaux_lignes($lignes), 'tva' => tva_codes(), 'travaux' => travaux_pro_forma($id), 'supplements' => supplements_mazout(),
+    'totaux' => totaux_lignes($lignes), 'tva' => tva_codes(), 'travaux' => travaux_pro_forma($id),
     'historique' => historique_pro_forma($id),
 ]);

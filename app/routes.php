@@ -72,7 +72,6 @@ return [
     'documents'   => 'manager/documents.php',
     'carte-kml'   => 'manager/carte_kml.php',                  // fiche 19
     'parcelle-pdf' => 'manager/parcelle_pdf.php',
-    'localisations' => 'manager/localisations.php',
     'statistiques' => 'manager/statistiques.php',
     'commande-refuser' => 'manager/commande_refuser.php',          // fiche 18
     'parametres-acces-client' => 'manager/parametres_acces_client.php',

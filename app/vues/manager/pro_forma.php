@@ -74,16 +74,15 @@ $ver = '<input type="hidden" name="version" value="' . (int)$pf['version'] . '">
   </fieldset>
 </form>
 
-<?php if ($modifiable && $supplements): ?>
+<?php if ($modifiable): ?>
 <section class="carte">
-  <h2>Suppléments mazout</h2>
-  <p class="aide">Ajoute une ligne : hectares des travaux de cette pro forma × prix réglé dans Paramètres. Enregistrez d'abord vos corrections.</p>
-  <div class="boutons">
-  <?php foreach ($supplements as $i => $s): ?>
-    <form method="post"><?= champ_csrf() ?><?= $ver ?><input type="hidden" name="index" value="<?= $i ?>">
-      <button class="bouton" name="action" value="supplement"<?= $s['prix'] === null || $s['prix'] === '' ? ' title="Prix pas encore réglé dans Paramètres"' : '' ?>>+ <?= e($s['nom']) ?><?= $s['prix'] !== null && $s['prix'] !== '' ? ' (' . e(montant((float)$s['prix'])) . ' €/ha)' : '' ?></button></form>
-  <?php endforeach; ?>
-  </div>
+  <h2>Ajouter un supplément</h2>
+  <p class="aide">Par exemple un supplément mazout. Quantité = hectares des travaux de cette pro forma, que vous pouvez corriger ensuite. Enregistrez d'abord vos corrections.</p>
+  <form method="post" class="boutons" style="align-items:flex-end;flex-wrap:wrap"><?= champ_csrf() ?><?= $ver ?>
+    <div class="champ"><label for="sup_nom">Nom (imprimé)</label><input id="sup_nom" name="sup_nom" maxlength="100" required placeholder="Supplément mazout"></div>
+    <div class="champ"><label for="sup_prix">Prix HT par ha</label><input id="sup_prix" name="sup_prix" inputmode="decimal" size="8" required placeholder="2,50"></div>
+    <button class="bouton" name="action" value="supplement">+ Ajouter</button>
+  </form>
 </section>
 <?php endif; ?>
 

@@ -45,7 +45,6 @@ function tracteur_depuis_post(): array
         'heures_dispo_jour' => $heures,
         'outil_habituel_id' => post_entier('outil_habituel_id'),
         'surnoms' => post_texte('surnoms', 2000),
-        'boitier_id' => post_texte('boitier_id', 60),
         'commentaire' => post_texte('commentaire', 5000),
     ];
 }

@@ -14,13 +14,6 @@ function echeance_jours(): int
     return $j >= 0 && $j <= 365 ? $j : 30;
 }
 
-/** Suppléments mazout réglés dans Paramètres : [['nom' => …, 'prix' => €/ha ou null], …]. */
-function supplements_mazout(): array
-{
-    $l = json_decode((string)parametre('supplements_mazout', '[]'), true);
-    return is_array($l) ? array_values(array_filter($l, fn($s) => is_array($s) && trim((string)($s['nom'] ?? '')) !== '')) : [];
-}
-
 /** Règle 5 : on facture le client facturé (client_facture_id), pas forcément celui chez qui on a travaillé. */
 const SQL_CLIENT_FACTURE = 'COALESCE(t.client_facture_id, t.client_id)';
 
@@ -181,21 +174,21 @@ function enregistrer_pro_forma(int $id, array $d, array $lignes): void
     });
 }
 
-/** Supplément mazout : quantité = hectares des travaux de la pro forma, prix fixe par ha (Paramètres). */
-function ajouter_supplement(int $id, int $index): ?string
+/** Supplément ajouté au cas par cas : nom et prix par hectare tapés, quantité = hectares des travaux de la pro forma. */
+function ajouter_supplement(int $id, string $nom, ?float $prix): ?string
 {
-    $s = supplements_mazout()[$index] ?? null;
-    if (!$s) return 'Supplément inconnu.';
-    if ($s['prix'] === null || $s['prix'] === '') return 'Le prix de « ' . $s['nom'] . ' » n\'est pas réglé : Paramètres > Facturation.';
+    $nom = mb_substr(trim($nom), 0, 100);
+    if ($nom === '') return 'Donnez un nom au supplément.';
+    if ($prix === null || $prix < 0) return 'Donnez un prix par hectare.';
     [$ha] = hectares_et_heures(array_column(travaux_pro_forma($id), 'id'));
     if ($ha <= 0) return 'Aucun hectare sur les travaux de cette pro forma.';
     $ordre = (int)valeur('SELECT COALESCE(MAX(ordre), 0) FROM factures_lignes WHERE facture_id = ?', [$id]) + 1;
     $tva = (string)valeur("SELECT tva_code FROM factures_lignes WHERE facture_id = ? AND origine = 'travail' GROUP BY tva_code ORDER BY SUM(total_ht) DESC LIMIT 1", [$id]) ?: '21';
-    inserer('factures_lignes', ['facture_id' => $id, 'ordre' => $ordre, 'origine' => 'supplement', 'description' => $s['nom'], 'quantite' => $ha, 'unite' => 'ha',
-        'prix_unitaire' => (float)$s['prix'], 'total_ht' => total_ligne($ha, (float)$s['prix'], 0), 'tva_code' => $tva]);
+    inserer('factures_lignes', ['facture_id' => $id, 'ordre' => $ordre, 'origine' => 'supplement', 'description' => $nom, 'quantite' => $ha, 'unite' => 'ha',
+        'prix_unitaire' => $prix, 'total_ht' => total_ligne($ha, $prix, 0), 'tva_code' => $tva]);
     recalculer_totaux_facture($id);
     requete('UPDATE factures SET version = version + 1 WHERE id = ?', [$id]);
-    noter_historique('pro_forma', $id, 'modification', 'Ligne', null, $s['nom'] . ' ' . nombre_fr($ha) . ' ha × ' . montant((float)$s['prix']));
+    noter_historique('pro_forma', $id, 'modification', 'Ligne', null, $nom . ' ' . nombre_fr($ha) . ' ha × ' . montant($prix));
     return null;
 }
 
