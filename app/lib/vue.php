@@ -8,7 +8,9 @@ declare(strict_types=1);
  */
 function page(string $vue, array $donnees = []): void
 {
-    $miseEnPage = $donnees['mise_en_page'] ?? (moi() && moi()['role'] !== 'chauffeur' ? 'manager' : 'simple');
+    $role = moi()['role'] ?? null;
+    $miseEnPage = $donnees['mise_en_page'] ?? ($role === 'client' ? 'client' : ($role && $role !== 'chauffeur' ? 'manager' : 'simple'));
+    if ($vue === 'erreur' && $role === 'client') $miseEnPage = 'client';
     if ($vue === 'erreur' && moi() && moi()['role'] === 'chauffeur') $miseEnPage = 'mobile';
     $contenu = rendre($vue, $donnees);
     echo rendre('mise_en_page_' . $miseEnPage, $donnees + ['contenu' => $contenu]);
@@ -96,10 +98,11 @@ function sous_menu_clients(string $actif): string
 function sous_menu_materiel(string $actif): string
 {
     $html = '<nav class="filtres" aria-label="Matériel">';
-    $pages = ['tracteurs' => 'Tracteurs', 'outils' => 'Outils', 'entretiens' => 'Entretiens', 'pleins' => 'Pleins'];
+    $pages = ['tracteurs' => 'Tracteurs', 'outils' => 'Outils', 'entretiens' => 'Entretiens', 'pleins' => 'Pleins', 'localisations' => 'Localisations'];
     foreach ($pages as $p => $t) {
         if ($p === 'outils' && !table_existe('outils')) continue;
         if (in_array($p, ['entretiens', 'pleins'], true) && (!table_existe($p) || !peut($p))) continue;
+        if ($p === 'localisations' && (!table_existe('boitiers') || !peut('tracteurs'))) continue;   // fiche 19
         $nb = 0;
         if ($p === 'entretiens' || $p === 'pleins') $nb = (int)valeur("SELECT COUNT(*) FROM $p WHERE statut = 'a_valider' AND archive_le IS NULL");
         $html .= '<a class="filtre' . ($actif === $p ? ' actif' : '') . '" href="' . e(url($p)) . '">' . e($t) . ($nb ? ' <span class="badge">' . $nb . '</span>' : '') . '</a>';

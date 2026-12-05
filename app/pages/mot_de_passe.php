@@ -15,7 +15,7 @@ if (est_post()) {
         requete('UPDATE utilisateurs SET mot_de_passe_hash = ?, doit_changer_mdp = 0 WHERE id = ?', [password_hash($mdp, PASSWORD_DEFAULT), moi_id()]);
         noter_historique('utilisateur', moi_id(), 'modification', 'mot_de_passe', null, '(changé)');
         flash('Mot de passe enregistré.');
-        rediriger(moi()['role'] === 'chauffeur' ? 'mobile' : 'accueil');
+        rediriger(['chauffeur' => 'mobile', 'client' => 'espace'][moi()['role']] ?? 'accueil');
     }
 }
 page('mot_de_passe', ['mise_en_page' => 'simple', 'titre' => 'Nouveau mot de passe', 'erreurs' => $erreurs]);

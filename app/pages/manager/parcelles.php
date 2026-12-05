@@ -19,6 +19,7 @@ $donnees = [
     'clientNom' => $filtres['client_id'] ? valeur('SELECT nom FROM clients WHERE id = ?', [$filtres['client_id']]) : '',
     'nbNouvelles' => (int)valeur('SELECT COUNT(*) FROM parcelles WHERE nouveau = 1 AND archive_le IS NULL'),
 ];
+if (($_GET['format'] ?? '') === 'csv') { require_once MIA_RACINE . '/app/lib/exports.php'; exporter_csv('parcelles', colonnes_export('parcelles'), $parcelles); }   // fiche 19
 if (!empty($_SERVER['HTTP_X_PARTIEL'])) {
     echo rendre('manager/parcelles_tableau', $donnees);
     exit;

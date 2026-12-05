@@ -35,7 +35,7 @@ $haCoches = array_sum(array_map(fn($p) => (float)$p['surface_ha'], $parcellesCoc
           <?= $manques ? 'title="Il manque des informations : complétez puis cliquez à nouveau"' : '' ?>>Valider</button>
       <?php endif; ?>
     <?php endif; ?>
-    <?php if ($t && $t['statut'] === 'valide' && !$t['archive_le'] && $t['statut_facturation'] !== 'facture' && peut('travaux_realises', 'modifier')): ?>
+    <?php if ($t && $t['statut'] === 'valide' && !$t['archive_le'] && !in_array($t['statut_facturation'], ['facture', 'sur_pro_forma'], true) && peut('travaux_realises', 'modifier')): ?>
       <form method="post" data-confirmer="Renvoyer ce travail dans « À valider » ?"><?= champ_csrf() ?><button class="bouton" name="action" value="devalider">Dévalider</button></form>
     <?php endif; ?>
     <?php if ($peutAjouter || $peutSupprimer): ?>
@@ -45,7 +45,7 @@ $haCoches = array_sum(array_map(fn($p) => (float)$p['surface_ha'], $parcellesCoc
           <?php if ($peutAjouter && !$t['archive_le']): ?>
             <form method="post"><?= champ_csrf() ?><button class="lien-bouton" name="action" value="dupliquer">Dupliquer</button></form>
           <?php endif; ?>
-          <?php if ($peutSupprimer && !$t['archive_le'] && $t['statut_facturation'] !== 'facture'): ?>
+          <?php if ($peutSupprimer && !$t['archive_le'] && !in_array($t['statut_facturation'], ['facture', 'sur_pro_forma'], true)): ?>
             <form method="post" class="formulaire" data-confirmer="Archiver ce travail ? Il sortira des listes mais restera consultable.">
               <?= champ_csrf() ?>
               <label for="motif">Archiver : motif</label>
@@ -65,6 +65,7 @@ $haCoches = array_sum(array_map(fn($p) => (float)$p['surface_ha'], $parcellesCoc
 <?php if ($deja): ?><p class="avertissement" role="status">Déjà ouvert par <strong><?= e($deja) ?></strong>. Si vous enregistrez et que <?= e($deja) ?> a changé quelque chose entre-temps, MIA refusera et rechargera la page.</p><?php endif; ?>
 <?php if ($manques): ?><p class="avertissement manques" role="status"><strong>Pour valider, il manque :</strong> <?= e(implode(', ', $manques)) ?>.</p><?php endif; ?>
 <?php if ($t && $t['statut_facturation'] === 'facture'): ?><p class="avertissement">Ce travail est sur une facture définitive : il ne peut plus être modifié.</p><?php endif; ?>
+<?php if ($t && $t['statut_facturation'] === 'sur_pro_forma' && table_existe('factures')): $pfId = valeur('SELECT ft.facture_id FROM factures_travaux ft JOIN factures f ON f.id = ft.facture_id WHERE ft.travail_id = ? AND f.archive_le IS NULL ORDER BY ft.facture_id DESC LIMIT 1', [$t['id']]); ?><p class="avertissement">Ce travail est sur une pro forma<?= $pfId ? ' (<a href="' . e(url('pro-forma', ['id' => $pfId])) . '">n° ' . (int)$pfId . '</a>)' : '' ?> : il ne peut plus être modifié. Retirez-le de la pro forma pour le corriger.</p><?php endif; ?>
 
 <form id="form-travail" method="post" class="travail-blocs" data-travail data-client-depart="<?= (int)$val('client_id') ?>" data-outil-depart="<?= (int)$val('outil_id') ?>">
   <?= champ_csrf() ?>
@@ -173,6 +174,9 @@ $haCoches = array_sum(array_map(fn($p) => (float)$p['surface_ha'], $parcellesCoc
         <div class="champ"><label for="a_<?= $k ?>"><?= e($l) ?> (min)</label><input id="a_<?= $k ?>" type="number" min="0" max="1440" step="5" name="<?= $k ?>_min" value="<?= (int)$val($k . '_min') ?>"<?= $k === 'pause' ? ' data-heure="pause"' : '' ?>></div>
       <?php endforeach; ?>
       <div class="champ"><span class="etiquette-champ">Durée (fin − début − pause)</span><strong class="duree-calculee" data-duree><?= e(duree_fr($t ? ($t['duree_min'] !== null ? (int)$t['duree_min'] : null) : null)) ?></strong></div>
+      <?php if ($t && table_existe('boitiers_activites')): require_once MIA_RACINE . '/app/lib/karnott.php'; $k = karnott_travail($t); if ($k): ?>
+      <div class="champ"><span class="etiquette-champ">Karnott (pour comparer)</span><span>Karnott : <?= e(substr($k['debut'], 11, 5)) ?> → <?= e(substr($k['fin'], 11, 5)) ?><?= $k['surface'] ? ' · ' . e(nombre_fr($k['surface'])) . ' ha' : '' ?></span></div>
+      <?php endif; endif; ?>
       <div class="champ"><label for="compteur_debut">Compteur début (h)</label><input id="compteur_debut" name="compteur_debut" inputmode="decimal" value="<?= $val('compteur_debut') !== null ? e(nombre_fr($val('compteur_debut'), 1)) : '' ?>"></div>
       <div class="champ"><label for="compteur_fin">Compteur fin (h)</label><input id="compteur_fin" name="compteur_fin" inputmode="decimal" value="<?= $val('compteur_fin') !== null ? e(nombre_fr($val('compteur_fin'), 1)) : '' ?>"></div>
     </div>

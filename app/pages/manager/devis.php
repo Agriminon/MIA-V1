@@ -19,7 +19,7 @@ if (est_post()) {
             requete('UPDATE devis SET archive_le = NOW(), motif_archive = ?, version = version + 1 WHERE id = ?', [$motif, $id]);
             noter_historique('devis', $id, 'archivage', 'motif', null, $motif);
             flash('Devis archivé.');
-            rediriger('proforma');
+            rediriger('devis-liste');
         }
         requete('UPDATE devis SET archive_le = NULL, motif_archive = NULL, version = version + 1 WHERE id = ?', [$id]);
         noter_historique('devis', $id, 'desarchivage');
@@ -31,7 +31,7 @@ if (est_post()) {
         flash($err ?? 'Statut changé : ' . mb_strtolower(STATUTS_DEVIS[substr($action, 7)]) . '.', $err ? 'erreur' : 'ok');
         rediriger('devis', ['id' => $id]);
     }
-    if (!$modifiable) { flash('Ce devis ne peut plus être modifié. Repassez-le en brouillon d\'abord.', 'erreur'); rediriger($d ? 'devis' : 'proforma', $d ? ['id' => $id] : []); }
+    if (!$modifiable) { flash('Ce devis ne peut plus être modifié. Repassez-le en brouillon d\'abord.', 'erreur'); rediriger($d ? 'devis' : 'devis-liste', $d ? ['id' => $id] : []); }
     if ($d && (int)($_POST['version'] ?? 0) !== (int)$d['version']) {
         flash('Quelqu\'un a modifié ce devis pendant que vous l\'aviez ouvert. La page a été rechargée : refaites vos corrections.', 'erreur');
         rediriger('devis', ['id' => $id]);

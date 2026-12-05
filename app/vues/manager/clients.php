@@ -2,6 +2,7 @@
   <div>
     <h1>Clients et parcelles</h1>
   </div>
+  <?php require_once MIA_RACINE . '/app/lib/exports.php'; ?><?= bouton_export() ?>
   <?php if (peut('clients', 'ajouter')): ?>
     <a class="bouton bouton-jaune" href="<?= e(url('client-modifier')) ?>">Nouveau client</a>
   <?php endif; ?>

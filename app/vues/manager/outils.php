@@ -1,4 +1,5 @@
 <header class="entete"><h1>Matériel</h1>
+  <?php require_once MIA_RACINE . '/app/lib/exports.php'; ?><?= bouton_export() ?>
   <?php if (peut('outils', 'ajouter')): ?><a class="bouton bouton-jaune" href="<?= e(url('outil-modifier')) ?>">Nouvel outil</a><?php endif; ?></header>
 <?= sous_menu_materiel('outils') ?>
 <section class="carte">

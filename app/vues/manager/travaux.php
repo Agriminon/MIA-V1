@@ -1,5 +1,6 @@
 <?php $peutAjouter = peut('travaux_a_valider', 'ajouter'); ?>
 <header class="entete"><h1>Travaux</h1>
+  <?php require_once MIA_RACINE . '/app/lib/exports.php'; ?><?= bouton_export() ?>
   <?php if ($peutAjouter): ?><a class="bouton bouton-jaune" href="<?= e(url('travail', ['nouveau' => 1])) ?>">Nouveau travail</a><?php endif; ?></header>
 <?= sous_menu_travaux($onglet, $nb_a_valider) ?>
 <section class="carte">

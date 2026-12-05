@@ -21,21 +21,19 @@ function couleur_charge(?int $pct): string
     return $pct > $r ? 'rouge' : ($pct >= $o ? 'orange' : 'vert');
 }
 
-/** Le planning existe-t-il (au moins un travail planifié) ? Sinon l'accueil dit « Pas encore de planning ». */
+/** Le planning existe-t-il (au moins un chantier, fiche 15) ? Sinon l'accueil dit « Pas encore de planning ». */
 function planning_existe(): bool
 {
-    return (bool)valeur("SELECT COUNT(*) FROM travaux WHERE statut = 'planifie' AND archive_le IS NULL");
+    return table_existe('planning') && (bool)valeur('SELECT COUNT(*) FROM planning WHERE archive_le IS NULL');
 }
 
 /**
  * Charge d'un jour (cahier 4.7) = heures de travail planifiées ÷ heures disponibles des tracteurs qui rouleront.
- * Tracteurs qui rouleront : en service (pas à l'atelier), avec au moins un travail planifié ce jour-là.
+ * Tracteurs qui rouleront : en service (pas à l'atelier), avec au moins un chantier ce jour-là (fiche 15).
  */
 function charge_jour(string $date): array
 {
-    $l = lignes("SELECT t.tracteur_id, COALESCE(NULLIF(t.duree_min, 0), TIMESTAMPDIFF(MINUTE, t.date_debut, t.date_fin), 0) AS minutes
-                 FROM travaux t WHERE t.statut = 'planifie' AND t.archive_le IS NULL AND t.date_debut >= ? AND t.date_debut < ?",
-        [$date . ' 00:00:00', date('Y-m-d', strtotime($date . ' +1 day')) . ' 00:00:00']);
+    $l = table_existe('planning') ? lignes("SELECT tracteur_id, duree_prevue_min AS minutes FROM planning WHERE archive_le IS NULL AND date = ?", [$date]) : [];
     $minutes = 0; $tracteurs = [];
     foreach ($l as $x) {
         $minutes += max(0, (int)$x['minutes']);
@@ -58,7 +56,7 @@ function charge_jour(string $date): array
 /** Aujourd'hui puis les 5 jours ouvrables suivants. Null tant qu'il n'y a pas de planning. */
 function charges_semaine(): ?array
 {
-    if (!table_existe('travaux') || !planning_existe()) return null;
+    if (!planning_existe()) return null;
     $jours = [charge_jour(date('Y-m-d'))];
     $d = time();
     while (count($jours) < 6) {
@@ -85,11 +83,22 @@ function alertes_accueil(): array
                 'gras' => $p['materiel_nom'], 'texte' => ' : ' . mb_strtolower($p['type_nom']) . ' ' . $p['etat']['texte']];
         }
     }
-    // Stocks sous le seuil : fiche 16. Factures échues : fiche 17.
+    // Fiche 16 : stocks sous un seuil. Factures échues : fiche 17.
+    if (table_existe('stock_mouvements') && peut('produits')) {
+        require_once MIA_RACINE . '/app/lib/stocks.php';
+        foreach (produits_sous_seuil() as $p) {
+            $a[] = ['couleur' => $p['etat'], 'url' => url('produit', ['id' => $p['id'], 'onglet' => 'stock']), 'gras' => $p['nom'],
+                'texte' => ' : stock ' . stock_fr($p) . ($p['etat'] === 'rouge' ? ', à commander' : ', bientôt sous le seuil')];
+        }
+    }
     if (peut('tracteurs')) {
         $atelier = array_column(lignes("SELECT nom FROM tracteurs WHERE etat = 'atelier' AND archive_le IS NULL ORDER BY nom"), 'nom');
         if ($atelier) $a[] = ['couleur' => 'vert', 'url' => url('tracteurs', ['filtre' => 'atelier']),
             'gras' => count($atelier) . (count($atelier) > 1 ? ' tracteurs' : ' tracteur') . ' à l\'arrêt', 'texte' => ' (atelier) : ' . implode(', ', $atelier)];
+    }
+    if (table_existe('commandes')) {   // fiche 18 : commandes des clients, parcelles changées par un client
+        require_once MIA_RACINE . '/app/lib/acces_client.php';
+        $a = array_merge($a, alertes_acces_client());
     }
     $rang = ['rouge' => 0, 'orange' => 1, 'vert' => 2, 'gris' => 3];
     usort($a, fn($x, $y) => $rang[$x['couleur']] <=> $rang[$y['couleur']]);
@@ -103,11 +112,11 @@ function donnees_accueil(): array
     if (peut('travaux_a_valider')) $c['a_valider'] = ['titre' => 'Travaux à valider', 'nb' => nb_a_valider(), 'url' => url('travaux'), 'alerte' => true];
     if (peut('travaux_realises')) $c['a_facturer'] = ['titre' => 'Travaux à facturer', 'url' => url('travaux', ['onglet' => 'realises', 'facturation' => 'a_facturer']),
         'nb' => (int)valeur("SELECT COUNT(*) FROM travaux WHERE statut = 'valide' AND statut_facturation = 'a_facturer' AND archive_le IS NULL")];
-    if (peut('proforma')) $c['proforma'] = ['titre' => 'Pro forma à envoyer', 'url' => url('proforma'),
-        'nb' => table_existe('pro_formas') ? (int)valeur("SELECT COUNT(*) FROM pro_formas WHERE statut = 'brouillon' AND archive_le IS NULL") : 0];   // fiche 17
+    if (peut('proforma')) $c['proforma'] = ['titre' => 'Pro forma à envoyer', 'url' => url('pro-formas', ['statut' => 'a_envoyer']),
+        'nb' => table_existe('factures') ? (int)valeur("SELECT COUNT(*) FROM factures WHERE type = 'pro_forma' AND statut = 'a_envoyer' AND archive_le IS NULL") : 0];   // fiche 17
     if (table_existe('devis') && peut('devis')) {
         require_once MIA_RACINE . '/app/lib/devis.php';
-        $c['devis'] = ['titre' => 'Devis reçus des chauffeurs', 'nb' => nb_devis_recus(), 'url' => url('proforma', ['statut' => 'recu'])];
+        $c['devis'] = ['titre' => 'Devis reçus des chauffeurs', 'nb' => nb_devis_recus(), 'url' => url('devis-liste', ['statut' => 'recu'])];
     }
     $travaux = peut('travaux_a_valider') ? lignes("SELECT t.id, t.date_debut, t.remarque, o.nom AS outil_nom, tr.nom AS tracteur_nom, c.nom AS client_nom, c.nouveau AS client_nouveau,
                     p.initiales AS ouvrier_initiales, p.prenom AS ouvrier_prenom,

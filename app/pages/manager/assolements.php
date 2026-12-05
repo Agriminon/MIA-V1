@@ -34,6 +34,7 @@ $assolements = lignes(
      GROUP BY a.id ORDER BY c.nom, a.debut DESC LIMIT 500",
     $params
 );
+if (($_GET['format'] ?? '') === 'csv') { require_once MIA_RACINE . '/app/lib/exports.php'; exporter_csv('assolements', colonnes_export('assolements'), $assolements); }   // fiche 19
 page('manager/assolements', [
     'titre' => 'Assolements', 'menu_actif' => 'clients', 'assolements' => $assolements, 'periode' => $periode,
     'clientId' => $clientId, 'clientNom' => $clientId ? valeur('SELECT nom FROM clients WHERE id = ?', [$clientId]) : '',

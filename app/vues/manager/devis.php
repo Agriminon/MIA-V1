@@ -7,7 +7,7 @@ for ($i = 0; $i < $vides; $i++) $aAfficher[] = ['description' => '', 'quantite' 
 ?>
 <header class="fiche-entete">
   <div>
-    <p class="date-du-jour"><a href="<?= e(url('proforma')) ?>">‹ Devis</a></p>
+    <p class="date-du-jour"><a href="<?= e(url('devis-liste')) ?>">‹ Devis</a></p>
     <h1><?= $d ? e(($d['numero'] ?? 'Devis') . ($d['client_nom'] ? ' · ' . $d['client_nom'] : '')) : 'Nouveau devis' ?> <?= $d ? ($d['archive_le'] ? etiquette('archivé', 'archive') : etiquette_statut_devis($d['statut'])) : '' ?></h1>
     <?php if ($d): ?><p class="sous-titre"><?= $d['source'] === 'mobile' ? 'Préparé sur le téléphone par ' . e($d['auteur_prenom'] ?? '?') . ' le ' . e(date_fr($d['cree_le'], true)) : 'Créé au bureau' ?><?= $d['statut'] === 'envoye' && $d['envoye_le'] ? ' · envoyé le ' . e(date_fr($d['envoye_le'])) : '' ?><?= $d['archive_le'] ? ' · archivé : ' . e($d['motif_archive']) : '' ?></p><?php endif; ?>
   </div>
@@ -21,7 +21,7 @@ for ($i = 0; $i < $vides; $i++) $aAfficher[] = ['description' => '', 'quantite' 
           <form method="post"><?= champ_csrf() ?><button class="bouton bouton-jaune" name="action" value="statut_accepte">Accepté</button></form>
           <form method="post"><?= champ_csrf() ?><button class="bouton" name="action" value="statut_refuse">Refusé</button></form>
         <?php endif; ?>
-        <?php if ($d['statut'] === 'accepte'): ?><button class="bouton" disabled title="Arrive avec le planning (fiche 15)">Planifier</button><?php endif; ?>
+        <?php if ($d['statut'] === 'accepte' && peut('travaux_planifies', 'ajouter')): ?><a class="bouton" href="<?= e(url('chantier', ['devis_id' => $d['id']])) ?>">Planifier</a><?php endif; ?>
       <?php endif; ?>
     <?php endif; ?>
     <?php if ($d && (peut('devis', 'supprimer') || (peut('devis', 'modifier') && in_array($d['statut'], ['envoye', 'accepte', 'refuse'], true)))): ?>

@@ -223,11 +223,11 @@ document.addEventListener('change', function (ev) {
   function nombre(v) { v = String(v || '').replace(/\s/g, '').replace(',', '.'); return v === '' || isNaN(v) ? null : parseFloat(v); }
   t.addEventListener('input', function (ev) {
     var tr = ev.target.closest('tr'); if (!tr) return;
-    var q = tr.querySelector('[data-q]'), pu = tr.querySelector('[data-pu]'), out = tr.querySelector('[data-total]');
+    var q = tr.querySelector('[data-q]'), pu = tr.querySelector('[data-pu]'), out = tr.querySelector('[data-total]'), re = tr.querySelector('[data-remise]');
     if (!q || !pu || !out) return;
-    var a = nombre(q.value), b = nombre(pu.value);
+    var a = nombre(q.value), b = nombre(pu.value), r = re ? nombre(re.value) : null;
     if (b === null) { out.textContent = ''; return; }
-    var tot = Math.round((a === null ? 1 : a) * b * 100) / 100;
+    var tot = Math.round((a === null ? 1 : a) * b * (1 - Math.min(100, Math.max(0, r || 0)) / 100) * 100) / 100;
     out.textContent = tot.toLocaleString('fr-BE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
   });
 })();
@@ -271,4 +271,142 @@ document.addEventListener('change', function (ev) {
   });
   champ.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') fermer(); });
   document.addEventListener('click', function (ev) { if (!form.contains(ev.target)) fermer(); });
+})();
+
+// Fiche 15 : planning. Clic dans une case vide = nouveau chantier ; glisser un chantier = le déplacer.
+(function () {
+  'use strict';
+  var table = document.querySelector('[data-planning]');
+  if (!table) return;
+  var url = table.getAttribute('data-deplacer'), par = table.getAttribute('data-par');
+  var csrf = (document.querySelector('meta[name="csrf"]') || {}).content || '';
+  table.addEventListener('click', function (ev) {
+    var td = ev.target.closest('td[data-nouveau]');
+    if (td && !ev.target.closest('a')) window.location = td.getAttribute('data-nouveau');
+  });
+  if (!url) return;
+  var glisse = null;
+  table.addEventListener('dragstart', function (ev) {
+    var a = ev.target.closest('.chantier[draggable]'); if (!a) return;
+    glisse = a; a.classList.add('glisse');
+    ev.dataTransfer.effectAllowed = 'move'; ev.dataTransfer.setData('text/plain', a.getAttribute('data-id'));
+  });
+  table.addEventListener('dragend', function () { if (glisse) glisse.classList.remove('glisse'); glisse = null; });
+  table.addEventListener('dragover', function (ev) {
+    var td = ev.target.closest('td[data-date]'); if (!td || !glisse) return;
+    ev.preventDefault();
+    table.querySelectorAll('.survol').forEach(function (x) { if (x !== td) x.classList.remove('survol'); });
+    td.classList.add('survol');
+  });
+  table.addEventListener('dragleave', function (ev) { var td = ev.target.closest('td[data-date]'); if (td && !td.contains(ev.relatedTarget)) td.classList.remove('survol'); });
+  table.addEventListener('drop', function (ev) {
+    var td = ev.target.closest('td[data-date]'); if (!td || !glisse) return;
+    ev.preventDefault(); td.classList.remove('survol');
+    var a = glisse, depart = a.parentNode;
+    if (depart === td) return;
+    td.appendChild(a);
+    var f = new FormData();
+    f.append('_csrf', csrf); f.append('id', a.getAttribute('data-id')); f.append('date', td.getAttribute('data-date'));
+    f.append('ligne', td.getAttribute('data-ligne')); f.append('par', par);
+    fetch(url, { method: 'POST', body: f, credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (j) {
+      if (!j.ok) { depart.appendChild(a); window.alert(j.erreur || 'Déplacement refusé.'); return; }
+      window.location.reload();   // charge du jour et conflits recalculés
+    }).catch(function () { depart.appendChild(a); window.alert('Pas de réponse du serveur. Réessayez.'); });
+  });
+})();
+
+// Fiche 15 : formulaire d'un chantier (tracteur proposé, options de l'outil, parcelles du client, durée).
+(function () {
+  'use strict';
+  var form = document.querySelector('[data-chantier]');
+  if (!form) return;
+  var outils = JSON.parse(form.getAttribute('data-outils') || '{}');
+  var habituel = JSON.parse(form.getAttribute('data-habituel') || '{}');
+  var choisies = JSON.parse(form.getAttribute('data-options') || '{}');
+  var selOutil = form.querySelector('[data-outil]'), selTracteur = form.querySelector('[data-tracteur]');
+  var zoneOpt = form.querySelector('[data-zone-options]'), zonePar = form.querySelector('[data-zone-parcelles]');
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function options() {
+    var o = outils[selOutil.value];
+    if (!o) { zoneOpt.innerHTML = '<p class="vide">Choisissez d\'abord l\'outil.</p>'; return; }
+    if (!o.listes.length) { zoneOpt.innerHTML = '<p class="vide">Cet outil n\'a pas d\'option.</p>'; return; }
+    zoneOpt.innerHTML = o.listes.map(function (l) {
+      return '<div class="champ"><label for="opt' + l.id + '">' + esc(l.libelle) + '</label><select id="opt' + l.id + '" name="options[' + l.id + ']"><option value="">Pas encore connu</option>' +
+        l.valeurs.map(function (x) { return '<option value="' + x.id + '"' + (+choisies[l.id] === x.id ? ' selected' : '') + '>' + esc(x.libelle) + '</option>'; }).join('') + '</select></div>';
+    }).join('');
+  }
+  if (selOutil) {
+    options();
+    selOutil.addEventListener('change', function () {
+      choisies = {};
+      options();
+      var t = habituel[selOutil.value];
+      if (t && selTracteur && !selTracteur.value) selTracteur.value = String(t);
+    });
+  }
+  form.addEventListener('choisi', function (ev) {
+    var cid = ev.detail && ev.detail.id; if (!cid || !zonePar) return;
+    var url = form.getAttribute('data-parcelles-url') + '&client_id=' + encodeURIComponent(cid) + '&date=' + encodeURIComponent(form.querySelector('[name="date"]').value);
+    fetch(url, { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (l) {
+      zonePar.innerHTML = l.length ? l.map(function (p) {
+        return '<label class="case-parcelle"><input type="checkbox" name="parcelles[]" value="' + p.id + '"><span><strong>' + esc(p.nom) + '</strong><br><span class="doux">' +
+          Number(p.surface_ha).toLocaleString('fr-BE', { maximumFractionDigits: 2 }) + ' ha' + (p.culture ? ' · ' + esc(p.culture) : '') + '</span></span></label>';
+      }).join('') : '<p class="vide">Ce client n\'a pas de parcelle.</p>';
+    });
+  });
+  // Durée = fin − début (en heures), tant qu'on ne l'a pas changée à la main.
+  var deb = form.querySelector('[data-h="debut"]'), fin = form.querySelector('[data-h="fin"]'), dur = form.querySelector('[data-h="duree"]');
+  var manuel = false;
+  function calc() {
+    if (manuel || !deb.value || !fin.value) return;
+    var m = (parseInt(fin.value.slice(0, 2), 10) * 60 + parseInt(fin.value.slice(3), 10)) - (parseInt(deb.value.slice(0, 2), 10) * 60 + parseInt(deb.value.slice(3), 10));
+    if (m > 0) dur.value = (Math.round(m / 60 * 100) / 100).toLocaleString('fr-BE');
+  }
+  if (deb && fin && dur) {
+    if (!dur.value) calc();
+    deb.addEventListener('input', calc); fin.addEventListener('input', calc);
+    dur.addEventListener('input', function () { manuel = true; });
+  }
+})();
+
+// Fiche 16 : inventaire, l'écart se calcule pendant qu'on tape.
+document.querySelectorAll('[data-inventaire] tbody tr').forEach(function (tr) {
+  var input = tr.querySelector('input'), calc = tr.querySelector('[data-calcule]'), sortie = tr.querySelector('[data-ecart]');
+  if (!input || !calc || !sortie) return;
+  input.addEventListener('input', function () {
+    var v = parseFloat(input.value.replace(/\s/g, '').replace(',', '.'));
+    if (isNaN(v)) { sortie.textContent = ''; return; }
+    var e = Math.round((v - parseFloat(calc.getAttribute('data-calcule'))) * 1000) / 1000;
+    sortie.textContent = (e > 0 ? '+' : '') + e.toLocaleString('fr-BE');
+    sortie.className = 'nombre ' + (e < 0 ? 'texte-rouge' : '');
+  });
+});
+
+// Fiche 17 : cocher les travaux d'une pro forma (tout cocher, total coché).
+(function () {
+  'use strict';
+  var f = document.querySelector('[data-pro-forma-creer]');
+  if (!f) return;
+  var tout = f.querySelector('[data-tout-cocher]'), sortie = f.querySelector('[data-total-coche]');
+  var cases = Array.prototype.slice.call(f.querySelectorAll('input[name="travaux[]"]'));
+  function maj() {
+    var t = 0; cases.forEach(function (c) { if (c.checked) t += parseFloat(c.getAttribute('data-total')) || 0; });
+    sortie.textContent = t.toLocaleString('fr-BE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
+    tout.checked = cases.every(function (c) { return c.checked; });
+  }
+  tout.addEventListener('change', function () { cases.forEach(function (c) { c.checked = tout.checked; }); maj(); });
+  cases.forEach(function (c) { c.addEventListener('change', maj); });
+})();
+
+// Fiche 18 : total des hectares cochés dans la commande du client.
+(function () {
+  'use strict';
+  var f = document.querySelector('[data-commande-parcelles]');
+  if (!f) return;
+  var sortie = f.querySelector('[data-total-ha]');
+  function maj() {
+    var t = 0; f.querySelectorAll('input[type=checkbox]').forEach(function (c) { if (c.checked) t += parseFloat(c.getAttribute('data-ha')) || 0; });
+    sortie.textContent = t ? '(' + t.toLocaleString('fr-BE', { maximumFractionDigits: 2 }) + ' ha cochés)' : '';
+  }
+  f.addEventListener('change', maj); maj();
 })();

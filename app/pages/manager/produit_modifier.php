@@ -7,7 +7,7 @@ $p = $id ? produit($id) : null;
 if ($id && !$p) introuvable('Produit introuvable.');
 exiger('produits', $p ? 'modifier' : 'ajouter');
 
-$valeurs = $p ?? ['categorie_id' => (int)($_GET['categorie'] ?? 0) ?: null, 'visible_mobile' => 1, 'facture' => 1, 'tva' => '6.0'];
+$valeurs = $p ?? ['categorie_id' => (int)($_GET['categorie'] ?? 0) ?: null, 'visible_mobile' => 1, 'facture' => 1, 'tva' => '6.0', 'suivre_stock' => 1];
 $erreurs = [];
 if (est_post()) {
     verifier_csrf();
@@ -20,8 +20,8 @@ if (est_post()) {
     }
     $valeurs = $d + $valeurs;
 }
-foreach (['prix_vente', 'conversion'] as $k) {
-    if (isset($valeurs[$k]) && is_numeric($valeurs[$k])) $valeurs[$k] = nombre_fr((float)$valeurs[$k], $k === 'conversion' ? 4 : 2);
+foreach (['prix_vente', 'conversion', 'seuil_avertissement', 'seuil_reappro', 'quantite_commande'] as $k) {
+    if (isset($valeurs[$k]) && is_numeric($valeurs[$k])) $valeurs[$k] = $k === 'prix_vente' ? nombre_fr((float)$valeurs[$k], 2) : nombre_court((float)$valeurs[$k], 4);
 }
 if (isset($valeurs['tva']) && $valeurs['tva'] !== null && $valeurs['tva'] !== '') $valeurs['tva'] = number_format((float)$valeurs['tva'], 1, '.', '');
 page('manager/produit_modifier', [

@@ -1,5 +1,6 @@
 <?php require_once MIA_RACINE . '/app/lib/releves.php'; ?>
 <header class="entete"><h1>Personnel et heures</h1>
+  <?php require_once MIA_RACINE . '/app/lib/exports.php'; ?><?= bouton_export() ?>
   <?php if (peut('releves', 'ajouter')): ?><a class="bouton bouton-jaune" href="<?= e(url('releve', ['nouveau' => 1])) ?>">Nouveau relevé</a><?php endif; ?></header>
 <?= sous_menu_personnel('releves') ?>
 <section class="carte">

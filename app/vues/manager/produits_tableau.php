@@ -21,7 +21,8 @@
       <td><?= e($p['unite_stock']) ?></td>
       <td class="nombre"><?= $p['facture'] ? ($p['prix_vente'] !== null ? e(nombre_fr($p['prix_vente'])) . ' €/' . e($p['unite_stock']) : '') : '<span class="doux">non facturé</span>' ?></td>
       <td class="nombre"><?= $p['facture'] && $p['tva'] !== null ? e(nombre_fr($p['tva'], 0)) . ' %' : '' ?></td>
-      <td class="nombre doux">—</td>
+      <td class="nombre"><?php if (!table_existe('stock_mouvements')): ?><span class="doux">—</span><?php elseif (!$p['suivre_stock']): ?><span class="doux">non suivi</span><?php else: require_once MIA_RACINE . '/app/lib/stocks.php'; $et = etat_stock($p); ?>
+        <span class="stock stock-<?= $et ?>"><?= $et !== 'vert' ? '<span class="pastille pastille-' . $et . '"></span> ' : '' ?><?= e(stock_fr($p)) ?></span><?php endif; ?></td>
     </tr>
   <?php endforeach; ?>
   </tbody>

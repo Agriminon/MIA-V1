@@ -58,14 +58,15 @@ Elles viennent des fiches de fonctions :
 | 12 | Devis du chauffeur | ✅ |
 | 13 | Dictée et Discuter avec Mia | ✅ |
 | 14 | Accueil du Manager | ✅ |
-| 15 | Planning manuel | à faire |
-| 16 | Stocks | à faire |
-| 17 | Pro forma et documents | à faire |
-| 18 | Accès client | à faire |
-| 19 | Karnott, exports, carte | à faire |
-| 20 | Import LÉA | à faire |
+| 15 | Planning manuel | ✅ |
+| 16 | Stocks | ✅ |
+| 17 | Pro forma et documents (partie A : pro forma ; partie B factures définitives à venir) | ✅ partie A |
+| 18 | Accès client | ✅ |
+| 19 | Karnott, exports, carte | ✅ (Karnott par import de fichier, en attendant leur accès) |
+| 20 | Import LÉA | ✅ (format CSV provisoire, à adapter au vrai export LÉA) |
 
 ## Tests automatiques
 
 - `php tests/prix_test.php` : calcul des prix et des lignes à facturer (fiche 9). Les données de test sont fictives et effacées à la fin.
 - `php tests/dictee_test.php` : nombres dits à voix haute et compréhension par mots-clés (fiche 13), sans appel à l'IA.
+- `php tests/import_lea_test.php` : import LÉA sur des fichiers fictifs, relancé deux fois pour vérifier qu'il n'y a pas de doublon (fiche 20). Tout est annulé à la fin.

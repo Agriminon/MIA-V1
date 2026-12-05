@@ -179,9 +179,14 @@ function etiquette_statut_devis(string $s): string
 function sous_menu_proforma(string $actif): string
 {
     $nb = nb_devis_recus();
-    return '<nav class="filtres" aria-label="Pro forma et devis">'
-        . '<a class="filtre' . ($actif === 'devis' ? ' actif' : '') . '" href="' . e(url('proforma')) . '">Devis' . ($nb ? ' <span class="badge">' . $nb . '</span>' : '') . '</a>'
-        . '<span class="filtre filtre-inactif" title="Arrive avec une prochaine fiche">Pro forma</span></nav>';
+    $html = '<nav class="filtres" aria-label="Pro forma et devis">';
+    if (table_existe('factures') && peut('proforma')) {   // fiche 17
+        $nbP = (int)valeur("SELECT COUNT(*) FROM factures WHERE type = 'pro_forma' AND statut = 'a_envoyer' AND archive_le IS NULL");
+        $html .= '<a class="filtre' . ($actif === 'a_facturer' ? ' actif' : '') . '" href="' . e(url('proforma')) . '">Travaux à facturer</a>'
+               . '<a class="filtre' . ($actif === 'pro_formas' ? ' actif' : '') . '" href="' . e(url('pro-formas')) . '">Pro forma' . ($nbP ? ' <span class="badge">' . $nbP . '</span>' : '') . '</a>';
+    }
+    if (peut('devis')) $html .= '<a class="filtre' . ($actif === 'devis' ? ' actif' : '') . '" href="' . e(url('devis-liste')) . '">Devis' . ($nb ? ' <span class="badge">' . $nb . '</span>' : '') . '</a>';
+    return $html . '</nav>';
 }
 
 function historique_devis(int $id): array

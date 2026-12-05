@@ -333,6 +333,7 @@ function enregistrer_travail(array $d, ?int $id): array
 
         calculer_lignes($id);   // fiche 9 : recalcul (les prix changés à la main sont gardés)
         if ($avant) noter_changements_travail($id, $resumeAvant, resume_travail($id));
+        stock_travail($id);     // fiche 16 : un travail validé corrigé, le stock suit
         return ['id' => $id, 'messages' => $messages];
     });
 }
@@ -362,15 +363,17 @@ function valider_travail(int $id): array
     $statut = valeur('SELECT COUNT(*) FROM travaux_lignes WHERE travail_id = ?', [$id]) ? 'a_facturer' : 'non_facturable';
     requete("UPDATE travaux SET statut = 'valide', valide_par = ?, valide_le = NOW(), statut_facturation = ?, version = version + 1 WHERE id = ?", [moi_id(), $statut, $id]);
     noter_historique('travail', $id, 'validation', null, null, STATUTS_FACTURATION[$statut]);
+    stock_travail($id);
     return [];
 }
 
 function devalider_travail(int $id): bool
 {
     $t = travail($id);
-    if (!$t || $t['statut'] !== 'valide' || $t['statut_facturation'] === 'facture') return false;
+    if (!$t || $t['statut'] !== 'valide' || in_array($t['statut_facturation'], ['facture', 'sur_pro_forma'], true)) return false;
     requete("UPDATE travaux SET statut = 'a_valider', valide_par = NULL, valide_le = NULL, statut_facturation = NULL, version = version + 1 WHERE id = ?", [$id]);
     noter_historique('travail', $id, 'devalidation');
+    stock_travail($id);
     return true;
 }
 
@@ -378,12 +381,22 @@ function archiver_travail(int $id, string $motif): void
 {
     requete('UPDATE travaux SET archive_le = NOW(), motif_archive = ?, version = version + 1 WHERE id = ?', [$motif, $id]);
     noter_historique('travail', $id, 'archivage', 'motif', null, $motif);
+    stock_travail($id);
 }
 
 function desarchiver_travail(int $id): void
 {
     requete('UPDATE travaux SET archive_le = NULL, motif_archive = NULL, version = version + 1 WHERE id = ?', [$id]);
     noter_historique('travail', $id, 'desarchivage');
+    stock_travail($id);
+}
+
+/** Fiche 16 : le stock suit le travail (validé, dévalidé, archivé, corrigé). */
+function stock_travail(int $id): void
+{
+    if (!table_existe('stock_mouvements')) return;
+    require_once MIA_RACINE . '/app/lib/stocks.php';
+    stock_suivre_travail($id);
 }
 
 /** Copie un travail dans « À valider » (sans photos, sans numéro du téléphone). */
@@ -451,7 +464,7 @@ function choix_produits(): array
 function sous_menu_travaux(string $actif, int $nb): string
 {
     $html = '<nav class="filtres" aria-label="Travaux">';
-    $html .= '<span class="filtre filtre-inactif" title="Arrive avec le planning (fiche 15)">Planifiés</span>';
+    if (peut('travaux_planifies')) $html .= '<a class="filtre' . ($actif === 'planifies' ? ' actif' : '') . '" href="' . e(url('planifies')) . '">Planifiés</a>';
     foreach (['a_valider' => 'À valider', 'realises' => 'Réalisés', 'archives' => 'Archivés'] as $k => $t) {
         $html .= '<a class="filtre' . ($actif === $k ? ' actif' : '') . '" href="' . e(url('travaux', ['onglet' => $k])) . '">' . e($t)
                . ($k === 'a_valider' && $nb ? ' <span class="badge">' . $nb . '</span>' : '') . '</a>';

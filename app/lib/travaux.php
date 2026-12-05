@@ -104,6 +104,7 @@ function listes_mobile(array $u): array
         'options_recentes' => (object)$optionsRecentes, 'envoyes' => $envoyes,
         'arrets' => ARRETS,
         'charge' => charge_mobile(),
+        'planning' => planning_pour_mobile($u),
     ] + $entretiens;
 }
 
@@ -260,6 +261,10 @@ function recevoir_travail(array $e, array $u): array
             inserer('travaux_produits', ['travail_id' => $id, 'produit_id' => $prid, 'dose' => $dose, 'unite_dosage' => $pr['unite_dosage'], 'total' => $total]);
         }
         noter_historique('travail', $id, 'creation', null, null, 'envoyé du mobile');
+        if (id_ou_null($e['planning_id'] ?? null) && table_existe('planning')) {   // fiche 15 : travail commencé depuis le planning
+            require_once MIA_RACINE . '/app/lib/planning.php';
+            lier_travail_chantier($id, id_ou_null($e['planning_id']), (int)$u['personne_id']);
+        }
         calculer_lignes($id);   // fiche 9 : lignes proposées dès l'arrivée
         return ['ok' => true, 'id' => $id, 'deja' => false];
     });
@@ -329,4 +334,12 @@ function charge_mobile(): ?array
     $c = charge_jour(date('Y-m-d'));
     [$o, $r] = seuils_charge();
     return ['orange' => min(100, $o), 'rouge' => min(100, $r), 'pct' => $c['pct'], 'couleur' => $c['couleur'], 'roulent' => $c['roulent'], 'total' => $c['total']];
+}
+
+/** Fiche 15 : les chantiers des 7 prochains jours pour le téléphone. */
+function planning_pour_mobile(array $u): array
+{
+    if (!table_existe('planning')) return [];
+    require_once MIA_RACINE . '/app/lib/planning.php';
+    return planning_mobile($u);
 }

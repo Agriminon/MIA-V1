@@ -6,6 +6,7 @@
     <p class="sous-titre"><?= e(nombre_fr($pa['surface_ha'])) ?> ha · <?= $cultureActuelle ? pastille_culture($cultureActuelle['nom'], $cultureActuelle['couleur']) . ' jusqu\'au ' . e(date_fr($cultureActuelle['fin'])) : 'pas de culture en cours' ?></p>
   </div>
   <div class="boutons">
+    <a class="bouton" href="<?= e(url('parcelle-pdf', ['id' => $pa['id']])) ?>" target="_blank" rel="noopener">Fiche parcelle PDF</a>
     <?php if ($pa['nouveau'] && !$pa['archive_le'] && peut('parcelles', 'modifier')): ?>
       <form method="post"><?= champ_csrf() ?><input type="hidden" name="action" value="verifie"><button class="bouton bouton-jaune">Vérifié</button></form>
     <?php endif; ?>
